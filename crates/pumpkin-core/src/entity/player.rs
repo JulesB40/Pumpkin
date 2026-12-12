@@ -9431,7 +9431,6 @@ impl LastSeenMessagesValidator {
 
 pub struct MessageCache {
     pub(crate) next_chat_index: i32,
-    pub(crate) pending_chat: Option<VecDeque<crate::net::chat::PendingChat>>,
     /// max 128 cached message signatures. Most recent FIRST.
     /// Server should (when possible) reference indexes in this (recipient's) cache instead of sending full signatures in last seen.
     /// Must be 1:1 with client's signature cache.
@@ -9445,7 +9444,6 @@ impl Default for MessageCache {
     fn default() -> Self {
         Self {
             next_chat_index: 0,
-            pending_chat: None,
             full_cache: VecDeque::with_capacity(MAX_CACHED_SIGNATURES as usize),
             last_seen: LastSeen::default(),
             last_seen_validator: LastSeenMessagesValidator::default(),
