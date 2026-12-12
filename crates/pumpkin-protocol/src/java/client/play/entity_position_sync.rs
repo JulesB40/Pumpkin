@@ -26,6 +26,8 @@ pub struct CEntityPositionSync {
     pub yaw: f32,
     /// The absolute pitch (vertical rotation) in degrees.
     pub pitch: f32,
+    /// The absolute head yaw in degrees.
+    pub head_yaw: f32,
     /// Whether the entity is currently touching the ground.
     pub on_ground: bool,
 }
@@ -38,6 +40,7 @@ impl CEntityPositionSync {
         delta: Vector3<f64>,
         yaw: f32,
         pitch: f32,
+        head_yaw: f32,
         on_ground: bool,
     ) -> Self {
         Self {
@@ -46,6 +49,7 @@ impl CEntityPositionSync {
             delta,
             yaw,
             pitch,
+            head_yaw,
             on_ground,
         }
     }
@@ -68,15 +72,25 @@ impl ClientPacket for CEntityPositionSync {
         version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         write.write_var_int(&self.entity_id)?;
+        // Since 26.3 the position is a path. 0 is a linear path, which is just the end position.
+        if version >= &JavaMinecraftVersion::V_26_3 {
+            write.write_var_int(&VarInt(0))?;
+        }
         write.write_f64_be(self.position.x)?;
         write.write_f64_be(self.position.y)?;
         write.write_f64_be(self.position.z)?;
         if version >= &JavaMinecraftVersion::V_1_21_2 {
-            write.write_f64_be(self.delta.x)?;
-            write.write_f64_be(self.delta.y)?;
-            write.write_f64_be(self.delta.z)?;
+            // The delta was replaced by the path in 26.3.
+            if version < &JavaMinecraftVersion::V_26_3 {
+                write.write_f64_be(self.delta.x)?;
+                write.write_f64_be(self.delta.y)?;
+                write.write_f64_be(self.delta.z)?;
+            }
             write.write_f32_be(self.yaw)?;
             write.write_f32_be(self.pitch)?;
+            if version >= &JavaMinecraftVersion::V_26_4 {
+                write.write_f32_be(self.head_yaw)?;
+            }
         } else {
             write.write_u8((self.yaw.rem_euclid(360.0) * 256.0 / 360.0).floor() as u8)?;
             write.write_u8((self.pitch.rem_euclid(360.0) * 256.0 / 360.0).floor() as u8)?;

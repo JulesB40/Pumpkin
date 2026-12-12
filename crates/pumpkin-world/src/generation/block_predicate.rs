@@ -1,8 +1,9 @@
-use itertools::Itertools;
 use pumpkin_data::fluid::{Fluid, FluidState};
 use pumpkin_data::tag::{self};
 use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
+use pumpkin_util::HeightMap;
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
+use pumpkin_util::y_offset::YOffset;
 
 use crate::generation::proto_chunk::GenerationCache;
 use crate::world::BlockAccessor;
@@ -17,6 +18,8 @@ pub enum BlockPredicate {
     Replaceable(ReplaceableBlockPredicate),
     WouldSurvive(WouldSurviveBlockPredicate),
     InsideWorldBounds(InsideWorldBoundsBlockPredicate),
+    HeightRange(HeightRangeBlockPredicate),
+    BelowHeightmap(BelowHeightmapBlockPredicate),
     AnyOf(AnyOfBlockPredicate),
     AllOf(AllOfBlockPredicate),
     Not(NotBlockPredicate),
@@ -40,6 +43,8 @@ impl BlockPredicate {
             Self::Replaceable(predicate) => predicate.test(chunk, pos),
             Self::WouldSurvive(predicate) => predicate.test(block_registry, chunk, pos),
             Self::InsideWorldBounds(predicate) => predicate.test(chunk, pos),
+            Self::HeightRange(predicate) => predicate.test(chunk, pos),
+            Self::BelowHeightmap(predicate) => predicate.test(chunk, pos),
             Self::AnyOf(predicate) => predicate.test(block_registry, chunk, pos),
             Self::AllOf(predicate) => predicate.test(block_registry, chunk, pos),
             Self::Not(predicate) => predicate.test(block_registry, chunk, pos),
@@ -63,6 +68,8 @@ impl BlockPredicate {
             Self::Replaceable(predicate) => predicate.test_world(world, pos),
             Self::WouldSurvive(predicate) => predicate.test_world(block_registry, world, pos),
             Self::InsideWorldBounds(predicate) => predicate.test_world(world, pos),
+            Self::HeightRange(predicate) => predicate.test_world(world, pos),
+            Self::BelowHeightmap(predicate) => predicate.test_world(world, pos),
             Self::AnyOf(predicate) => predicate.test_world(block_registry, world, pos),
             Self::AllOf(predicate) => predicate.test_world(block_registry, world, pos),
             Self::Not(predicate) => predicate.test_world(block_registry, world, pos),
@@ -89,8 +96,7 @@ impl MatchingBlocksBlockPredicate {
             }
             MatchingBlocksWrapper::Multiple(blocks) => blocks
                 .iter()
-                .map(|s| s.strip_prefix("minecraft:").unwrap_or(s))
-                .contains(block.name),
+                .any(|s| s.strip_prefix("minecraft:").unwrap_or(s) == block.name),
         }
     }
 
@@ -105,8 +111,7 @@ impl MatchingBlocksBlockPredicate {
             }
             MatchingBlocksWrapper::Multiple(blocks) => blocks
                 .iter()
-                .map(|s| s.strip_prefix("minecraft:").unwrap_or(s))
-                .contains(block.name),
+                .any(|s| s.strip_prefix("minecraft:").unwrap_or(s) == block.name),
         }
     }
 }
@@ -127,6 +132,51 @@ impl InsideWorldBoundsBlockPredicate {
     }
 }
 
+pub struct HeightRangeBlockPredicate {
+    pub min_inclusive: YOffset,
+    pub max_inclusive: YOffset,
+}
+
+impl HeightRangeBlockPredicate {
+    pub fn test<T: GenerationCache>(&self, chunk: &T, pos: &BlockPos) -> bool {
+        let min = self.min_inclusive.resolve_y(
+            chunk.bottom_y() as i16,
+            chunk.height(),
+            chunk.get_sea_level(),
+        );
+        let max = self.max_inclusive.resolve_y(
+            chunk.bottom_y() as i16,
+            chunk.height(),
+            chunk.get_sea_level(),
+        );
+        pos.0.y >= min && pos.0.y <= max
+    }
+
+    pub fn test_world(&self, _world: &dyn BlockAccessor, pos: &BlockPos) -> bool {
+        let min = self.min_inclusive.resolve_y(-64, 384, 63);
+        let max = self.max_inclusive.resolve_y(-64, 384, 63);
+        pos.0.y >= min && pos.0.y <= max
+    }
+}
+
+pub struct BelowHeightmapBlockPredicate {
+    pub heightmap: HeightMap,
+}
+
+impl BelowHeightmapBlockPredicate {
+    pub fn test<T: GenerationCache>(&self, chunk: &T, pos: &BlockPos) -> bool {
+        pos.0.y < chunk.get_top_y(&self.heightmap, pos.0.x, pos.0.z)
+    }
+
+    pub fn test_world(&self, world: &dyn BlockAccessor, pos: &BlockPos) -> bool {
+        (pos.0.y + 1..320).any(|y| {
+            !world
+                .get_block_state(&BlockPos::new(pos.0.x, y, pos.0.z))
+                .is_air()
+        })
+    }
+}
+
 pub struct MatchingFluidsBlockPredicate {
     pub offset: OffsetBlocksBlockPredicate,
     pub fluids: MatchingBlocksWrapper,
@@ -144,8 +194,7 @@ impl MatchingFluidsBlockPredicate {
             }
             MatchingBlocksWrapper::Multiple(blocks) => blocks
                 .iter()
-                .map(|s| s.strip_prefix("minecraft:").unwrap_or(s))
-                .contains(fluid.name),
+                .any(|s| s.strip_prefix("minecraft:").unwrap_or(s) == fluid.name),
         }
     }
 
@@ -165,8 +214,7 @@ impl MatchingFluidsBlockPredicate {
             }
             MatchingBlocksWrapper::Multiple(blocks) => blocks
                 .iter()
-                .map(|s| s.strip_prefix("minecraft:").unwrap_or(s))
-                .contains(fluid_name),
+                .any(|s| s.strip_prefix("minecraft:").unwrap_or(s) == fluid_name),
         }
     }
 }
@@ -403,7 +451,7 @@ impl OffsetBlocksBlockPredicate {
         &self,
         chunk: &T,
         pos: &BlockPos,
-    ) -> (Fluid, FluidState) {
+    ) -> (&'static Fluid, FluidState) {
         let pos = self.get(pos);
         GenerationCache::get_fluid_and_fluid_state(chunk, &pos.0)
     }

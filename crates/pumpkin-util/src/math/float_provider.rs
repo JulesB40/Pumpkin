@@ -1,11 +1,9 @@
 use crate::random::RandomImpl;
 #[cfg(feature = "codegen")]
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::{Literal, TokenStream};
 #[cfg(feature = "codegen")]
 use quote::{ToTokens, quote};
 use serde::Deserialize;
-#[cfg(feature = "codegen")]
-use syn::LitFloat;
 
 /// Represents different types of number providers that generate floating-point values.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -144,9 +142,9 @@ pub struct ConstantFloatProvider {
 #[cfg(feature = "codegen")]
 impl ToTokens for ConstantFloatProvider {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let value = LitFloat::new(&self.value.to_string(), Span::call_site());
+        let value = Literal::f32_suffixed(self.value);
         tokens.extend(quote! {
-            ConstantFloatProvider { value: #value }
+            ConstantFloatProvider::new(#value)
         });
     }
 }
@@ -206,10 +204,10 @@ pub struct UniformFloatProvider {
 #[cfg(feature = "codegen")]
 impl ToTokens for UniformFloatProvider {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let min_inclusive = LitFloat::new(&self.min_inclusive.to_string(), Span::call_site());
-        let max_exclusive = LitFloat::new(&self.max_exclusive.to_string(), Span::call_site());
+        let min_inclusive = Literal::f32_suffixed(self.min_inclusive);
+        let max_exclusive = Literal::f32_suffixed(self.max_exclusive);
         tokens.extend(quote! {
-            UniformFloatProvider { min_inclusive: #min_inclusive, max_exclusive: #max_exclusive }
+            UniformFloatProvider::new(#min_inclusive, #max_exclusive)
         });
     }
 }
@@ -248,9 +246,8 @@ impl UniformFloatProvider {
     /// # Returns
     /// A random float in the range [`min_inclusive`, `max_exclusive`].
     pub fn get(&self, random: &mut impl RandomImpl) -> f32 {
-        // NOTE: Use the random range in [min_inclusive, max_exclusive)
         let range = self.max_exclusive - self.min_inclusive;
-        random.next_f32().mul_add(range, self.min_inclusive)
+        random.next_f32() * range + self.min_inclusive
     }
 
     /// Returns the maximum exclusive value.
@@ -279,17 +276,12 @@ pub struct ClampedNormalFloatProvider {
 #[cfg(feature = "codegen")]
 impl ToTokens for ClampedNormalFloatProvider {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let mean = LitFloat::new(&self.mean.to_string(), Span::call_site());
-        let deviation = LitFloat::new(&self.deviation.to_string(), Span::call_site());
-        let min = LitFloat::new(&self.min.to_string(), Span::call_site());
-        let max = LitFloat::new(&self.max.to_string(), Span::call_site());
+        let mean = Literal::f32_suffixed(self.mean);
+        let deviation = Literal::f32_suffixed(self.deviation);
+        let min = Literal::f32_suffixed(self.min);
+        let max = Literal::f32_suffixed(self.max);
         tokens.extend(quote! {
-            ClampedNormalFloatProvider {
-                mean: #mean,
-                deviation: #deviation,
-                min: #min,
-                max: #max
-            }
+            ClampedNormalFloatProvider::new(#mean, #deviation, #min, #max)
         });
     }
 }
@@ -334,7 +326,7 @@ impl ClampedNormalFloatProvider {
     pub fn get(&self, random: &mut impl RandomImpl) -> f32 {
         // NOTE: Generate normal distribution value
         let gaussian = random.next_gaussian() as f32;
-        let value = gaussian.mul_add(self.deviation, self.mean);
+        let value = self.mean + gaussian * self.deviation;
 
         // NOTE: Clamp to min/max range
         value.clamp(self.min, self.max)
@@ -364,15 +356,11 @@ pub struct TrapezoidFloatProvider {
 #[cfg(feature = "codegen")]
 impl ToTokens for TrapezoidFloatProvider {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let min = LitFloat::new(&self.min.to_string(), Span::call_site());
-        let max = LitFloat::new(&self.max.to_string(), Span::call_site());
-        let plateau = LitFloat::new(&self.plateau.to_string(), Span::call_site());
+        let min = Literal::f32_suffixed(self.min);
+        let max = Literal::f32_suffixed(self.max);
+        let plateau = Literal::f32_suffixed(self.plateau);
         tokens.extend(quote! {
-            TrapezoidFloatProvider {
-                min: #min,
-                max: #max,
-                plateau: #plateau
-            }
+            TrapezoidFloatProvider::new(#min, #max, #plateau)
         });
     }
 }
@@ -409,29 +397,10 @@ impl TrapezoidFloatProvider {
     /// # Returns
     /// A random float from the trapezoidal distribution in the range [min, max].
     pub fn get(&self, random: &mut impl RandomImpl) -> f32 {
-        // NOTE: Trapezoid distribution: flat plateau in the middle, linear ramps on the sides.
         let range = self.max - self.min;
-        let plateau_range = range * self.plateau;
-        let ramp_range = (range - plateau_range) * 0.5;
-
-        let random_value = random.next_f32();
-
-        if random_value < self.plateau.mul_add(-0.5, 0.5) {
-            // NOTE: Left ramp: quadratic distribution biased toward plateau
-            let scaled = random_value / self.plateau.mul_add(-0.5, 0.5);
-            let sqrt_scaled = scaled.sqrt();
-            self.min + ramp_range * sqrt_scaled
-        } else if random_value > self.plateau.mul_add(0.5, 0.5) {
-            // NOTE: Right ramp: quadratic distribution biased toward plateau
-            let scaled =
-                (random_value - self.plateau.mul_add(0.5, 0.5)) / self.plateau.mul_add(-0.5, 0.5);
-            let sqrt_scaled = (1.0 - scaled).sqrt();
-            self.max - ramp_range * sqrt_scaled
-        } else {
-            // NOTE: Plateau: uniform distribution
-            let plateau_pos = (random_value - self.plateau.mul_add(-0.5, 0.5)) / self.plateau;
-            self.min + ramp_range + plateau_pos * plateau_range
-        }
+        let plateau_start = (range - self.plateau) / 2.0;
+        let plateau_end = range - plateau_start;
+        self.min + random.next_f32() * plateau_end + random.next_f32() * plateau_start
     }
 
     /// Returns the maximum inclusive value.

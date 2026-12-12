@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 
 pub fn build() -> TokenStream {
-    let dir = std::path::Path::new("../../assets/datapacks/26_2/data/minecraft/worldgen/carver");
+    let dir = std::path::Path::new("../../assets/datapack/data/minecraft/worldgen/carver");
     let mut carvers: BTreeMap<String, Value> = BTreeMap::new();
     let mut entries: Vec<_> = fs::read_dir(dir)
         .expect("Missing worldgen/carver directory")
@@ -115,7 +115,7 @@ pub fn build() -> TokenStream {
             BiasedToBottomIntProvider, ConstantIntProvider, IntProvider, NormalIntProvider,
             UniformIntProvider, VeryBiasedToBottomIntProvider,
         };
-        use pumpkin_util::y_offset::{AboveBottom, Absolute, BelowTop, YOffset};
+        use pumpkin_util::y_offset::{AboveBottom, Absolute, BelowTop, RelativeToSeaLevel, YOffset};
 
         #[derive(Clone, Debug)]
         pub enum HeightProvider {
@@ -241,7 +241,7 @@ fn value_to_int_provider(v: &Value) -> TokenStream {
     }
 }
 
-fn value_to_float_provider(v: &Value) -> TokenStream {
+pub(crate) fn value_to_float_provider(v: &Value) -> TokenStream {
     if v.is_number() {
         let f = v.as_f64().unwrap_or(0.0) as f32;
         quote! { FloatProvider::Constant(#f) }
@@ -262,6 +262,13 @@ fn value_to_float_provider(v: &Value) -> TokenStream {
                 let max = v["max"].as_f64().unwrap_or(0.0) as f32;
                 let plateau = v["plateau"].as_f64().unwrap_or(0.0) as f32;
                 quote! { FloatProvider::Object(NormalFloatProvider::Trapezoid(TrapezoidFloatProvider::new(#min, #max, #plateau))) }
+            }
+            "minecraft:clamped_normal" => {
+                let mean = v["mean"].as_f64().unwrap_or(0.0) as f32;
+                let deviation = v["deviation"].as_f64().unwrap_or(0.0) as f32;
+                let min = v["min"].as_f64().unwrap_or(0.0) as f32;
+                let max = v["max"].as_f64().unwrap_or(0.0) as f32;
+                quote! { FloatProvider::Object(NormalFloatProvider::ClampedNormal(ClampedNormalFloatProvider::new(#mean, #deviation, #min, #max))) }
             }
             _ => {
                 quote! { FloatProvider::Constant(0.0) }
@@ -323,6 +330,9 @@ fn value_to_y_offset(v: &Value) -> TokenStream {
         } else if let Some(bt) = v.get("below_top") {
             let val = bt.as_i64().unwrap_or(0) as i8;
             quote! { YOffset::BelowTop(BelowTop { below_top: #val }) }
+        } else if let Some(sl) = v.get("relative_to_sea_level") {
+            let val = sl.as_i64().unwrap_or(0) as i16;
+            quote! { YOffset::RelativeToSeaLevel(RelativeToSeaLevel { relative_to_sea_level: #val }) }
         } else {
             quote! { YOffset::Absolute(Absolute { absolute: 0 }) }
         }

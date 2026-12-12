@@ -24,6 +24,7 @@ impl<'a> ServerPacket<'a> for SPlayerAction {
         } else {
             VarInt(i32::from(bytebuf.get_u8()?))
         };
+        let status = status_from_version(status, *version);
         let position = bytebuf.get_block_pos(version)?;
         let face = bytebuf.get_u8()?;
         let sequence = if version >= &JavaMinecraftVersion::V_1_19 {
@@ -48,10 +49,11 @@ impl crate::ClientPacket for SPlayerAction {
         version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         use crate::ser::NetworkWriteExt;
+        let status = status_to_version(self.status, *version);
         if version >= &JavaMinecraftVersion::V_1_9 {
-            write.write_var_int(&self.status)?;
+            write.write_var_int(&status)?;
         } else {
-            write.write_u8(self.status.0 as u8)?;
+            write.write_u8(status.0 as u8)?;
         }
         write.write_block_pos(&self.position, version)?;
         write.write_u8(self.face)?;
@@ -62,6 +64,67 @@ impl crate::ClientPacket for SPlayerAction {
     }
 }
 
+/// `ServerboundPlayerActionPacket.Action` in wire order. We keep the older numbering internally
+/// and give newer actions the ids after it.
+fn wire_order(version: JavaMinecraftVersion) -> &'static [Status] {
+    const V26_4: &[Status] = &[
+        Status::StartedDigging,
+        Status::ChangeDestroyDirection,
+        Status::CancelledDigging,
+        Status::FinishedDigging,
+        Status::DropItemStack,
+        Status::DropItem,
+        Status::ReleaseItemInUse,
+        Status::CancelUseItem,
+        Status::SwapItem,
+        Status::SpearJab,
+    ];
+    const V26_3: &[Status] = &[
+        Status::StartedDigging,
+        Status::ChangeDestroyDirection,
+        Status::CancelledDigging,
+        Status::FinishedDigging,
+        Status::DropItemStack,
+        Status::DropItem,
+        Status::ReleaseItemInUse,
+        Status::SwapItem,
+        Status::SpearJab,
+    ];
+    const OLDER: &[Status] = &[
+        Status::StartedDigging,
+        Status::CancelledDigging,
+        Status::FinishedDigging,
+        Status::DropItemStack,
+        Status::DropItem,
+        Status::ReleaseItemInUse,
+        Status::SwapItem,
+        Status::SpearJab,
+    ];
+    if version >= JavaMinecraftVersion::V_26_4 {
+        V26_4
+    } else if version >= JavaMinecraftVersion::V_26_3 {
+        V26_3
+    } else {
+        OLDER
+    }
+}
+
+/// An id the order doesn't know is passed on unchanged and rejected by `Status::try_from`.
+fn status_from_version(status: VarInt, version: JavaMinecraftVersion) -> VarInt {
+    usize::try_from(status.0)
+        .ok()
+        .and_then(|index| wire_order(version).get(index))
+        .map_or(VarInt(i32::MAX), |status| VarInt(*status as i32))
+}
+
+fn status_to_version(status: VarInt, version: JavaMinecraftVersion) -> VarInt {
+    wire_order(version)
+        .iter()
+        .position(|candidate| *candidate as i32 == status.0)
+        .map_or(status, |index| VarInt(index as i32))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[expect(clippy::doc_markdown)]
 pub enum Status {
     /// Sent when the player starts digging a block. If the block was insta-mined or the player is in creative mode, the client will not send `Status` = `FinishedDigging``, and will assume the server completed the destruction. To detect this, it is necessary to calculate the block destruction speed server-side.
@@ -81,6 +144,10 @@ pub enum Status {
     SwapItem,
     /// Sent when a player is holding a spear and performs a jab attack.
     SpearJab,
+    /// Sent since 26.3 when the player keeps mining but looks at another face of the block.
+    ChangeDestroyDirection,
+    /// Sent since 26.4 when the player stops using an item without releasing it.
+    CancelUseItem,
 }
 
 pub struct InvalidStatus;
@@ -98,6 +165,8 @@ impl TryFrom<i32> for Status {
             5 => Ok(Self::ReleaseItemInUse),
             6 => Ok(Self::SwapItem),
             7 => Ok(Self::SpearJab),
+            8 => Ok(Self::ChangeDestroyDirection),
+            9 => Ok(Self::CancelUseItem),
             _ => Err(InvalidStatus),
         }
     }

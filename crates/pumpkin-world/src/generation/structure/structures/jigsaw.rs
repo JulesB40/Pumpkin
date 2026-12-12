@@ -5,14 +5,15 @@ use crate::generation::structure::structures::{
     StructureGenerator, StructureGeneratorContext, StructurePieceBase, StructurePosition,
 };
 use crate::generation::structure::template::{
-    BlockMirror, BlockPlacer, BlockRotation, PaletteEntry, StructureTemplate,
+    BlockMirror, BlockPlacer, BlockRotation, PaletteEntry, StructureProcessor, StructureTemplate,
 };
+use pumpkin_util::HeightMap;
 use pumpkin_util::math::block_box::BlockBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomDeriverImpl, RandomImpl};
 use serde::Deserialize;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum JigsawProjection {
@@ -20,10 +21,77 @@ pub enum JigsawProjection {
     TerrainMatching,
 }
 
+impl JigsawProjection {
+    /// Mirrors `StructureTemplatePool.Projection.getProcessors`.
+    const fn processors(self) -> &'static [StructureProcessor] {
+        const TERRAIN_MATCHING: &[StructureProcessor] = &[StructureProcessor::Gravity {
+            heightmap: HeightMap::WorldSurfaceWg,
+            offset: -1,
+        }];
+        match self {
+            Self::Rigid => &[],
+            Self::TerrainMatching => TERRAIN_MATCHING,
+        }
+    }
+}
+
+static DYNAMIC_POOLS: std::sync::LazyLock<dashmap::DashMap<String, Arc<TemplatePool>>> =
+    std::sync::LazyLock::new(dashmap::DashMap::new);
+
+/// Registers a dynamically-loaded template pool from a runtime datapack.
+pub fn register_dynamic_template_pool(id: &str, pool: Arc<TemplatePool>) {
+    let key = if id.contains(':') {
+        id.to_string()
+    } else {
+        format!("minecraft:{id}")
+    };
+    DYNAMIC_POOLS.insert(key, pool);
+}
+
+/// Registers a dynamically-loaded template pool from raw JSON string (e.g. from an on-disk datapack).
+pub fn register_dynamic_template_pool_json(
+    id: &str,
+    json: &str,
+) -> Result<Arc<TemplatePool>, serde_json::Error> {
+    let raw: RawTemplatePool = serde_json::from_str(json)?;
+    let elements = raw
+        .elements
+        .into_iter()
+        .filter_map(|weighted| {
+            weighted.element.into_element().map(|(kind, projection)| {
+                Arc::new(PoolElement {
+                    weight: weighted.weight,
+                    projection,
+                    kind,
+                })
+            })
+        })
+        .collect();
+    let key = if id.contains(':') {
+        id.to_string()
+    } else {
+        format!("minecraft:{id}")
+    };
+    let pool = Arc::new(TemplatePool {
+        id: key.clone(),
+        fallback: raw.fallback,
+        elements,
+        max_size: OnceLock::new(),
+    });
+    DYNAMIC_POOLS.insert(key, Arc::clone(&pool));
+    Ok(pool)
+}
+
+/// Clears all dynamically registered template pools (e.g. during datapack reload).
+pub fn clear_dynamic_template_pools() {
+    DYNAMIC_POOLS.clear();
+}
+
 pub struct TemplatePool {
     pub id: String,
     pub fallback: String,
-    pub elements: Vec<Arc<PoolElement>>,
+    elements: Vec<Arc<PoolElement>>,
+    max_size: OnceLock<i32>,
 }
 
 pub struct PoolElement {
@@ -67,26 +135,35 @@ struct RawWeightedPoolElement {
 #[derive(Deserialize)]
 #[serde(tag = "element_type")]
 enum RawPoolElement {
-    #[serde(rename = "minecraft:empty_pool_element")]
+    #[serde(rename = "minecraft:empty_pool_element", alias = "empty_pool_element")]
     Empty,
-    #[serde(rename = "minecraft:single_pool_element")]
+    #[serde(
+        rename = "minecraft:single_pool_element",
+        alias = "single_pool_element"
+    )]
     Single {
         location: String,
         processors: RawProcessorList,
         projection: RawProjection,
     },
-    #[serde(rename = "minecraft:legacy_single_pool_element")]
+    #[serde(
+        rename = "minecraft:legacy_single_pool_element",
+        alias = "legacy_single_pool_element"
+    )]
     LegacySingle {
         location: String,
         processors: RawProcessorList,
         projection: RawProjection,
     },
-    #[serde(rename = "minecraft:list_pool_element")]
+    #[serde(rename = "minecraft:list_pool_element", alias = "list_pool_element")]
     List {
         elements: Vec<Self>,
         projection: RawProjection,
     },
-    #[serde(rename = "minecraft:feature_pool_element")]
+    #[serde(
+        rename = "minecraft:feature_pool_element",
+        alias = "feature_pool_element"
+    )]
     Feature {
         feature: String,
         projection: RawProjection,
@@ -189,8 +266,12 @@ impl PoolElement {
         fn find(kind: &PoolElementKind) -> Option<Arc<StructureTemplate>> {
             match kind {
                 PoolElementKind::Single {
-                    resolved_template, ..
-                } => resolved_template.clone(),
+                    template,
+                    resolved_template,
+                    ..
+                } => resolved_template
+                    .clone()
+                    .or_else(|| crate::generation::structure::template::get_template(template)),
                 PoolElementKind::List(elements) => elements.iter().find_map(find),
                 PoolElementKind::Empty | PoolElementKind::Feature(_) => None,
             }
@@ -214,13 +295,12 @@ impl PoolElement {
                     processors,
                     legacy,
                 } => {
-                    if let Some(structure_template) = resolved_template {
-                        consumer(
-                            template,
-                            processors,
-                            *legacy,
-                            Arc::clone(structure_template),
-                        );
+                    let st = resolved_template.as_ref().map_or_else(
+                        || crate::generation::structure::template::get_template(template),
+                        |structure_template| Some(Arc::clone(structure_template)),
+                    );
+                    if let Some(structure_template) = st {
+                        consumer(template, processors, *legacy, structure_template);
                     }
                 }
                 PoolElementKind::List(elements) => {
@@ -255,8 +335,22 @@ impl PoolElementKind {
     pub fn get_y_size(&self) -> Option<i32> {
         match self {
             Self::Single {
-                resolved_template, ..
-            } => resolved_template.as_ref().map(|t| t.size.y),
+                template,
+                resolved_template,
+                ..
+            } => resolved_template.as_ref().map_or_else(
+                || {
+                    pumpkin_data::structure_metadata::StaticStructureMetadataList::get(template)
+                        .map_or_else(
+                            || {
+                                crate::generation::structure::template::get_template(template)
+                                    .map(|t| t.size.y)
+                            },
+                            |meta| Some(meta.size[1]),
+                        )
+                },
+                |t| Some(t.size.y),
+            ),
             Self::List(elements) => elements.iter().filter_map(Self::get_y_size).max(),
             Self::Feature(_) => Some(1),
             Self::Empty => None,
@@ -267,15 +361,33 @@ impl PoolElementKind {
     pub fn get_bounding_box(&self, offset: BlockPos, rotation: pumpkin_data::Rotation) -> BlockBox {
         match self {
             Self::Single {
-                resolved_template, ..
-            } => resolved_template.as_ref().map_or_else(
-                || {
-                    BlockBox::new(
-                        offset.0.x, offset.0.y, offset.0.z, offset.0.x, offset.0.y, offset.0.z,
-                    )
-                },
-                |t| super::jigsaw_placement::rotated_box(offset, t.size, rotation),
-            ),
+                template,
+                resolved_template,
+                ..
+            } => {
+                let size = resolved_template.as_ref().map_or_else(
+                    || {
+                        pumpkin_data::structure_metadata::StaticStructureMetadataList::get(template)
+                            .map_or_else(
+                                || {
+                                    crate::generation::structure::template::get_template(template)
+                                        .map(|t| t.size)
+                                },
+                                |meta| Some(Vector3::new(meta.size[0], meta.size[1], meta.size[2])),
+                            )
+                    },
+                    |t| Some(t.size),
+                );
+
+                size.map_or_else(
+                    || {
+                        BlockBox::new(
+                            offset.0.x, offset.0.y, offset.0.z, offset.0.x, offset.0.y, offset.0.z,
+                        )
+                    },
+                    |s| super::jigsaw_placement::rotated_box(offset, s, rotation),
+                )
+            }
             Self::List(elements) => {
                 let mut bbox: Option<BlockBox> = None;
                 for element in elements {
@@ -310,12 +422,24 @@ impl PoolElementKind {
     ) -> Vec<JigsawBlock> {
         match self {
             Self::Single {
-                resolved_template, ..
+                template,
+                resolved_template,
+                ..
             } => {
-                let Some(template) = resolved_template else {
+                let mut jigsaws: Vec<JigsawBlock> = if let Some(meta) =
+                    pumpkin_data::structure_metadata::StaticStructureMetadataList::get(template)
+                {
+                    meta.jigsaws.iter().map(JigsawBlock::from).collect()
+                } else if let Some(template) = resolved_template {
+                    template.jigsaw_blocks().to_vec()
+                } else if let Some(template) =
+                    crate::generation::structure::template::get_template(template)
+                {
+                    template.jigsaw_blocks().to_vec()
+                } else {
                     return Vec::new();
                 };
-                let mut jigsaws = template.jigsaw_blocks().to_vec();
+
                 for i in (1..jigsaws.len()).rev() {
                     let j = random.next_bounded_i32(i as i32 + 1) as usize;
                     jigsaws.swap(i, j);
@@ -351,6 +475,26 @@ impl PoolElementKind {
 }
 
 impl PoolElement {
+    /// The template's processor list followed by the projection's processors, like
+    /// `SinglePoolElement.getSettings`.
+    fn template_processors(&self, processor_list: &ProcessorListRef) -> Arc<[StructureProcessor]> {
+        let processors = match processor_list {
+            ProcessorListRef::Named(name) => {
+                crate::generation::structure::template::processor::load_processor_list(name)
+            }
+            ProcessorListRef::Empty => Arc::from([]),
+        };
+        let projection_processors = self.projection.processors();
+        if projection_processors.is_empty() {
+            return processors;
+        }
+        processors
+            .iter()
+            .chain(projection_processors)
+            .cloned()
+            .collect()
+    }
+
     #[must_use]
     pub const fn feature(&self) -> Option<pumpkin_data::placed_feature::PlacedFeature> {
         match self.kind {
@@ -387,13 +531,22 @@ impl PoolElement {
 }
 
 impl TemplatePool {
+    /// The pool's weighted elements, read-only since `get_max_size` caches a value from them.
+    #[must_use]
+    pub fn elements(&self) -> &[Arc<PoolElement>] {
+        &self.elements
+    }
+
     #[must_use]
     pub fn get_max_size(&self) -> i32 {
-        self.elements
-            .iter()
-            .filter_map(|element| element.get_y_size())
-            .max()
-            .unwrap_or(0)
+        // Vanilla `StructureTemplatePool.getMaxSize` computes this once per pool.
+        *self.max_size.get_or_init(|| {
+            self.elements
+                .iter()
+                .filter_map(|element| element.get_y_size())
+                .max()
+                .unwrap_or(0)
+        })
     }
     pub fn get_random_element(
         &self,
@@ -413,82 +566,115 @@ impl TemplatePool {
         Arc::clone(&self.elements[0])
     }
 
-    /// Discovers a pool from the filesystem/embedded assets.
+    #[must_use]
+    pub fn from_static(
+        static_pool: &'static pumpkin_data::template_pool::StaticTemplatePool,
+    ) -> Self {
+        let elements = static_pool
+            .elements
+            .iter()
+            .map(|e| {
+                let projection = match e.projection {
+                    pumpkin_data::template_pool::TemplatePoolProjection::Rigid => {
+                        JigsawProjection::Rigid
+                    }
+                    pumpkin_data::template_pool::TemplatePoolProjection::TerrainMatching => {
+                        JigsawProjection::TerrainMatching
+                    }
+                };
+                let kind = Self::convert_static_kind(&e.kind);
+                Arc::new(PoolElement {
+                    weight: e.weight,
+                    projection,
+                    kind,
+                })
+            })
+            .collect();
+
+        Self {
+            id: static_pool.id.to_string(),
+            fallback: static_pool.fallback.to_string(),
+            elements,
+            max_size: OnceLock::new(),
+        }
+    }
+
+    fn convert_static_kind(
+        kind: &pumpkin_data::template_pool::StaticPoolElementKind,
+    ) -> PoolElementKind {
+        match kind {
+            pumpkin_data::template_pool::StaticPoolElementKind::Empty => PoolElementKind::Empty,
+            pumpkin_data::template_pool::StaticPoolElementKind::Single {
+                location,
+                processors,
+                legacy,
+            } => {
+                let proc_ref = if processors.is_empty() {
+                    ProcessorListRef::Empty
+                } else {
+                    ProcessorListRef::Named((*processors).to_string())
+                };
+                PoolElementKind::Single {
+                    template: (*location).to_string(),
+                    resolved_template: None,
+                    processors: proc_ref,
+                    legacy: *legacy,
+                }
+            }
+            pumpkin_data::template_pool::StaticPoolElementKind::List(elements) => {
+                let list = elements.iter().map(Self::convert_static_kind).collect();
+                PoolElementKind::List(list)
+            }
+            pumpkin_data::template_pool::StaticPoolElementKind::Feature(feature) => {
+                let feat_name = feature.strip_prefix("minecraft:").unwrap_or(feature);
+                pumpkin_data::placed_feature::PlacedFeature::from_name(feat_name)
+                    .map_or(PoolElementKind::Empty, PoolElementKind::Feature)
+            }
+        }
+    }
+
+    /// Discovers a pool from dynamic datapacks, static codegen data, or fallback embedded assets.
     #[must_use]
     pub fn discover(id: &str) -> Option<Arc<Self>> {
         static CACHE: std::sync::LazyLock<dashmap::DashMap<String, Arc<TemplatePool>>> =
             std::sync::LazyLock::new(dashmap::DashMap::new);
 
-        if let Some(pool) = CACHE.get(id) {
+        let canonical_id = if id.contains(':') {
+            id.to_string()
+        } else {
+            format!("minecraft:{id}")
+        };
+
+        // 1. Dynamic datapack pools take precedence (allows overriding vanilla pools)
+        if let Some(pool) = DYNAMIC_POOLS.get(&canonical_id) {
             return Some(Arc::clone(&pool));
         }
 
-        let pool = if id == "minecraft:empty" || id == "empty" {
-            Self {
+        // 2. Previously cached pools
+        if let Some(pool) = CACHE.get(&canonical_id) {
+            return Some(Arc::clone(&pool));
+        }
+
+        // 3. Special empty pool
+        if canonical_id == "minecraft:empty" || id == "empty" {
+            let pool = Arc::new(Self {
                 id: "minecraft:empty".to_string(),
                 fallback: "minecraft:empty".to_string(),
                 elements: Vec::new(),
-            }
-        } else if let Some(json) =
-            crate::generation::structure::template::get_template_pool_json(id)
-        {
-            let raw: RawTemplatePool = match serde_json::from_str(json) {
-                Ok(pool) => pool,
-                Err(error) => {
-                    tracing::error!("Failed to parse template pool {id}: {error}");
-                    return None;
-                }
-            };
-            let elements = raw
-                .elements
-                .into_iter()
-                .filter_map(|weighted| {
-                    weighted.element.into_element().map(|(kind, projection)| {
-                        Arc::new(PoolElement {
-                            weight: weighted.weight,
-                            projection,
-                            kind,
-                        })
-                    })
-                })
-                .collect();
-            Self {
-                id: id.to_string(),
-                fallback: raw.fallback,
-                elements,
-            }
-        } else {
-            let elements = crate::generation::structure::template::get_pool_elements(id)?;
-            let projection = if id.contains("streets") {
-                JigsawProjection::TerrainMatching
-            } else {
-                JigsawProjection::Rigid
-            };
+                max_size: OnceLock::new(),
+            });
+            CACHE.insert(canonical_id, Arc::clone(&pool));
+            return Some(pool);
+        }
 
-            Self {
-                id: id.to_string(),
-                fallback: "minecraft:empty".to_string(),
-                elements: elements
-                    .iter()
-                    .map(|e| {
-                        Arc::new(PoolElement {
-                            weight: 1,
-                            projection,
-                            kind: PoolElementKind::Single {
-                                template: (*e).to_string(),
-                                resolved_template:
-                                    crate::generation::structure::template::get_template(e),
-                                processors: ProcessorListRef::Empty,
-                                legacy: false,
-                            },
-                        })
-                    })
-                    .collect(),
-            }
-        };
-        let pool = Arc::new(pool);
-        CACHE.insert(id.to_owned(), Arc::clone(&pool));
-        Some(pool)
+        // 4. Static codegen template pools from pumpkin-data
+        if let Some(static_pool) = pumpkin_data::template_pool::get_template_pool(&canonical_id) {
+            let pool = Arc::new(Self::from_static(static_pool));
+            CACHE.insert(canonical_id, Arc::clone(&pool));
+            return Some(pool);
+        }
+
+        None
     }
 
     #[must_use]
@@ -554,39 +740,38 @@ impl JigsawBlock {
         block: &crate::generation::structure::template::TemplateBlock,
         palette: &PaletteEntry,
     ) -> Option<Self> {
+        use pumpkin_data::block_properties::{Orientation, Property};
+        use pumpkin_util::BlockDirection;
+
         if palette.name != "minecraft:jigsaw" {
             return None;
         }
 
         let nbt = block.nbt.as_ref()?;
 
-        // Resolve facing from properties
-        let facing_str = palette
+        // Resolve facing and up from orientation property
+        let orientation = palette
             .properties
             .iter()
-            .find(|(k, _)| *k == "orientation")
-            .map_or_else(|| "north_up".to_string(), |(_, v)| v.clone());
+            .find_map(|p| match p {
+                Property::Orientation(o) => Some(*o),
+                _ => None,
+            })
+            .unwrap_or(Orientation::NorthUp);
 
-        let mut parts = facing_str.split('_');
-        let facing_part = parts.next().unwrap_or("north");
-        let up_part = parts.next().unwrap_or("up");
-
-        let facing = match facing_part {
-            "south" => pumpkin_util::BlockDirection::South,
-            "east" => pumpkin_util::BlockDirection::East,
-            "west" => pumpkin_util::BlockDirection::West,
-            "up" => pumpkin_util::BlockDirection::Up,
-            "down" => pumpkin_util::BlockDirection::Down,
-            _ => pumpkin_util::BlockDirection::North,
-        };
-
-        let up = match up_part {
-            "north" => pumpkin_util::BlockDirection::North,
-            "south" => pumpkin_util::BlockDirection::South,
-            "east" => pumpkin_util::BlockDirection::East,
-            "west" => pumpkin_util::BlockDirection::West,
-            "down" => pumpkin_util::BlockDirection::Down,
-            _ => pumpkin_util::BlockDirection::Up,
+        let (facing, up) = match orientation {
+            Orientation::DownEast => (BlockDirection::Down, BlockDirection::East),
+            Orientation::DownNorth => (BlockDirection::Down, BlockDirection::North),
+            Orientation::DownSouth => (BlockDirection::Down, BlockDirection::South),
+            Orientation::DownWest => (BlockDirection::Down, BlockDirection::West),
+            Orientation::UpEast => (BlockDirection::Up, BlockDirection::East),
+            Orientation::UpNorth => (BlockDirection::Up, BlockDirection::North),
+            Orientation::UpSouth => (BlockDirection::Up, BlockDirection::South),
+            Orientation::UpWest => (BlockDirection::Up, BlockDirection::West),
+            Orientation::WestUp => (BlockDirection::West, BlockDirection::Up),
+            Orientation::EastUp => (BlockDirection::East, BlockDirection::Up),
+            Orientation::NorthUp => (BlockDirection::North, BlockDirection::Up),
+            Orientation::SouthUp => (BlockDirection::South, BlockDirection::Up),
         };
 
         Some(Self {
@@ -613,6 +798,34 @@ impl JigsawBlock {
         target_name: &str,
     ) -> bool {
         source.facing.opposite() == target_facing && source.target == target_name
+    }
+}
+
+impl From<&pumpkin_data::structure_metadata::StaticJigsawBlock> for JigsawBlock {
+    fn from(static_jigsaw: &pumpkin_data::structure_metadata::StaticJigsawBlock) -> Self {
+        Self {
+            pos: BlockPos(pumpkin_util::math::vector3::Vector3::new(
+                static_jigsaw.pos[0],
+                static_jigsaw.pos[1],
+                static_jigsaw.pos[2],
+            )),
+            name: static_jigsaw.name.to_string(),
+            target: static_jigsaw.target.to_string(),
+            pool: static_jigsaw.pool.to_string(),
+            final_state: static_jigsaw.final_state.to_string(),
+            joint: match static_jigsaw.joint {
+                pumpkin_data::structure_metadata::StaticJigsawJointType::Aligned => {
+                    JigsawJointType::Aligned
+                }
+                pumpkin_data::structure_metadata::StaticJigsawJointType::Rollable => {
+                    JigsawJointType::Rollable
+                }
+            },
+            facing: static_jigsaw.facing,
+            up: static_jigsaw.up,
+            selection_priority: static_jigsaw.selection_priority,
+            placement_priority: static_jigsaw.placement_priority,
+        }
     }
 }
 
@@ -674,12 +887,7 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     origin.y,
                     origin.z + corner.1.min(0),
                 );
-                let processors = match processor_list {
-                    ProcessorListRef::Named(name) => {
-                        crate::generation::structure::template::processor::load_processor_list(name)
-                    }
-                    ProcessorListRef::Empty => Arc::from([]),
-                };
+                let processors = self.element.template_processors(processor_list);
                 crate::generation::structure::template::place_template(
                     chunk,
                     &template,
@@ -696,7 +904,8 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     &template,
                     placement_origin,
                     self.rotation,
-                    chunk_box,
+                    Some(chunk_box),
+                    true,
                 );
             });
 
@@ -735,12 +944,7 @@ pub fn place_pool_element_templates(
                 origin.y,
                 origin.z + corner.1.min(0),
             );
-            let processors = match processor_list {
-                ProcessorListRef::Named(name) => {
-                    crate::generation::structure::template::processor::load_processor_list(name)
-                }
-                ProcessorListRef::Empty => Arc::from([]),
-            };
+            let processors = piece.element.template_processors(processor_list);
             crate::generation::structure::template::place_template_with_options(
                 placer,
                 &template,
@@ -752,6 +956,14 @@ pub fn place_pool_element_templates(
                 processors.as_ref(),
                 chunk_box,
                 keep_jigsaws,
+            );
+            crate::generation::structure::template::place_template_entities(
+                placer,
+                &template,
+                placement_origin,
+                piece.rotation,
+                chunk_box,
+                true,
             );
         });
 }
@@ -813,12 +1025,11 @@ impl JigsawGenerator {
         self.pool_aliases = aliases;
         self
     }
-}
 
-impl StructureGenerator for JigsawGenerator {
-    fn get_structure_position(
+    pub fn get_structure_position_checked(
         &self,
         context: StructureGeneratorContext<'_>,
+        is_valid_biome: impl FnOnce(BlockPos) -> bool,
     ) -> Option<StructurePosition> {
         let mut context = context;
         let structure = context
@@ -895,7 +1106,7 @@ impl StructureGenerator for JigsawGenerator {
             &self.start_pool
         };
 
-        JigsawPlacement::add_pieces(
+        JigsawPlacement::add_pieces_checked(
             &mut context,
             start_pool,
             start_jigsaw,
@@ -907,13 +1118,52 @@ impl StructureGenerator for JigsawGenerator {
             dimension_padding,
             liquid_settings,
             &pool_alias_lookup,
+            is_valid_biome,
         )
+    }
+}
+
+impl StructureGenerator for JigsawGenerator {
+    fn get_structure_position(
+        &self,
+        context: StructureGeneratorContext<'_>,
+    ) -> Option<StructurePosition> {
+        self.get_structure_position_checked(context, |_| true)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pool_element_type_defaults_to_minecraft() {
+        for name in [
+            "empty_pool_element",
+            "single_pool_element",
+            "legacy_single_pool_element",
+            "list_pool_element",
+            "feature_pool_element",
+        ] {
+            let parse = |id: &str| {
+                serde_json::from_value::<RawPoolElement>(serde_json::json!({
+                    "element_type": id,
+                    "location": "test:house",
+                    "processors": "minecraft:empty",
+                    "elements": [],
+                    "feature": "minecraft:oak",
+                    "projection": "rigid"
+                }))
+            };
+            let qualified = parse(&format!("minecraft:{name}")).unwrap();
+            let short = parse(name).unwrap();
+            assert_eq!(
+                std::mem::discriminant(&short),
+                std::mem::discriminant(&qualified)
+            );
+            assert!(parse(&format!("other:{name}")).is_err());
+        }
+    }
 
     #[test]
     fn ancient_city_pools_match_vanilla_weights() {

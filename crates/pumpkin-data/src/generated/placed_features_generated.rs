@@ -4,11 +4,11 @@ fn build_placed_features()
 -> std::collections::HashMap<pumpkin_data::placed_feature::PlacedFeature, PlacedFeature> {
     use crate::block::BlockStateCodec;
     use crate::generation::block_predicate::{
-        AllOfBlockPredicate, AnyOfBlockPredicate, BlockPredicate, HasSturdyFacePredicate,
-        InsideWorldBoundsBlockPredicate, MatchingBlockTagPredicate, MatchingBlocksBlockPredicate,
-        MatchingBlocksWrapper, MatchingFluidsBlockPredicate, NotBlockPredicate,
-        OffsetBlocksBlockPredicate, ReplaceableBlockPredicate, SolidBlockPredicate,
-        WouldSurviveBlockPredicate,
+        AllOfBlockPredicate, AnyOfBlockPredicate, BelowHeightmapBlockPredicate, BlockPredicate,
+        HasSturdyFacePredicate, HeightRangeBlockPredicate, InsideWorldBoundsBlockPredicate,
+        MatchingBlockTagPredicate, MatchingBlocksBlockPredicate, MatchingBlocksWrapper,
+        MatchingFluidsBlockPredicate, NotBlockPredicate, OffsetBlocksBlockPredicate,
+        ReplaceableBlockPredicate, SolidBlockPredicate, WouldSurviveBlockPredicate,
     };
     use crate::generation::height_provider::{
         HeightProvider, TrapezoidHeightProvider, UniformHeightProvider,
@@ -22,7 +22,7 @@ fn build_placed_features()
         UniformIntProvider, WeightedEntry, WeightedListIntProvider,
     };
     use pumpkin_util::math::vector3::Vector3;
-    use pumpkin_util::y_offset::{AboveBottom, Absolute, BelowTop, YOffset};
+    use pumpkin_util::y_offset::{AboveBottom, Absolute, BelowTop, RelativeToSeaLevel, YOffset};
     let mut map = std::collections::HashMap::new();
     map.insert(
         pumpkin_data::placed_feature::PlacedFeature::Acacia,
@@ -32,13 +32,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::ACACIA_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::ACACIA_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -53,13 +49,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::ACACIA_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::ACACIA_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -103,6 +95,22 @@ fn build_placed_features()
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::BambooInStructure,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::BambooNoPodzol,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                    }),
+                },
+            )],
         },
     );
     map.insert(
@@ -195,6 +203,26 @@ fn build_placed_features()
                         max_inclusive: YOffset::BelowTop(BelowTop { below_top: 0i8 }),
                     }),
                 }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::Not(NotBlockPredicate {
+                                predicate: Box::new(BlockPredicate::MatchingBlockTag(
+                                    MatchingBlockTagPredicate {
+                                        offset: OffsetBlocksBlockPredicate {
+                                            offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                        },
+                                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                                    },
+                                )),
+                            }),
+                        ],
+                    }),
+                }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
         },
@@ -209,13 +237,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -232,13 +256,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -255,13 +275,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -276,13 +292,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -299,13 +311,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -389,6 +397,7 @@ fn build_placed_features()
             ],
         },
     );
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: BrownMushroomDappledForest , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: BrownMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 2u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
     map.insert(
         pumpkin_data::placed_feature::PlacedFeature::BrownMushroomNether,
         PlacedFeature {
@@ -408,21 +417,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -433,175 +443,10 @@ fn build_placed_features()
             ],
         },
     );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::BrownMushroomNormal,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::BrownMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 256u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
-        },
-    );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::BrownMushroomOldGrowth,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::BrownMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(3i32),
-                }),
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 4u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
-        },
-    );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::BrownMushroomSwamp,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::BrownMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(2i32),
-                }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
-        },
-    );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::BrownMushroomTaiga,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::BrownMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 4u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
-        },
-    );
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: BrownMushroomNormal , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: BrownMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 256u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: BrownMushroomOldGrowth , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: BrownMushroom) , placement : vec ! [PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (3i32) , }) , PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 4u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: BrownMushroomSwamp , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: BrownMushroom) , placement : vec ! [PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (2i32) , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: BrownMushroomTaiga , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: BrownMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 4u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
     map.insert(
         pumpkin_data::placed_feature::PlacedFeature::CaveVines,
         PlacedFeature {
@@ -631,9 +476,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -649,13 +495,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::CHERRY_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::CHERRY_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -670,13 +512,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::CHERRY_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::CHERRY_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -734,6 +572,40 @@ fn build_placed_features()
                     count: IntProvider::Constant(6i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate {
+                            offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                        },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_NYLIUM,
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(64i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                    }),
+                }),
             ],
         },
     );
@@ -782,13 +654,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::DARK_OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::DARK_OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -805,13 +673,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::DARK_OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::DARK_OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -841,6 +705,22 @@ fn build_placed_features()
                 PlacementModifier::InSquare(SquarePlacementModifier),
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
                     heightmap: HeightMap::MotionBlocking,
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                blocks: MatchingBlocksWrapper::Single("minecraft:sand".to_string()),
+                            }),
+                            BlockPredicate::AlwaysTrue,
+                        ],
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -877,9 +757,10 @@ fn build_placed_features()
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
                     heightmap: HeightMap::OceanFloorWg,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
@@ -970,12 +851,13 @@ fn build_placed_features()
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
                     heightmap: HeightMap::MotionBlocking,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
                         min_inclusive: 3i32,
                         max_inclusive: 9i32,
                     })),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -1043,13 +925,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1066,13 +944,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::JUNGLE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::JUNGLE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1089,13 +963,28 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
+                        },
+                    }),
+                },
+            )],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::FallenPoplarTree,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::FallenPoplarTree,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1112,13 +1001,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1135,13 +1020,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1158,13 +1039,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1181,13 +1058,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1204,13 +1077,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1225,13 +1094,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1248,13 +1113,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1281,21 +1142,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1322,21 +1184,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1366,21 +1229,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1434,21 +1298,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1485,21 +1350,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1531,21 +1397,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1572,21 +1439,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1613,21 +1481,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -1779,6 +1648,26 @@ fn build_placed_features()
                         max_inclusive: YOffset::BelowTop(BelowTop { below_top: 0i8 }),
                     }),
                 }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Multiple(vec![
+                                    "minecraft:netherrack".to_string(),
+                                    "minecraft:basalt".to_string(),
+                                    "minecraft:blackstone".to_string(),
+                                ]),
+                            }),
+                        ],
+                    }),
+                }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
         },
@@ -1805,6 +1694,26 @@ fn build_placed_features()
                         max_inclusive: YOffset::BelowTop(BelowTop { below_top: 4i8 }),
                     }),
                 }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Multiple(vec![
+                                    "minecraft:netherrack".to_string(),
+                                    "minecraft:basalt".to_string(),
+                                    "minecraft:blackstone".to_string(),
+                                ]),
+                            }),
+                        ],
+                    }),
+                }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
         },
@@ -1824,6 +1733,564 @@ fn build_placed_features()
         },
     );
     map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreAndesiteLower,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreAndesite,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(2i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 0i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 60i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreAndesiteUpper,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreAndesite,
+            ),
+            placement: vec![
+                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 6u32 }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 64i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 128i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreCoalLower,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreCoalBuried,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(20i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 0i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 192i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreCoalUpper,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreCoal,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(30i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 136i16 }),
+                        max_inclusive: YOffset::BelowTop(BelowTop { below_top: 0i8 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreCopper,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreCopperSmall,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(16i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -16i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 112i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDiamond,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiamondSmall,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(7i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom {
+                            above_bottom: -80i8,
+                        }),
+                        max_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 80i8 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDiamondBuried,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiamondBuried,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(4i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom {
+                            above_bottom: -80i8,
+                        }),
+                        max_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 80i8 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDiamondLarge,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiamondLarge,
+            ),
+            placement: vec![
+                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 9u32 }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom {
+                            above_bottom: -80i8,
+                        }),
+                        max_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 80i8 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDiamondMedium,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiamondMedium,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(2i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -64i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: -4i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDioriteLower,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiorite,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(2i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 0i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 60i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreDioriteUpper,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreDiorite,
+            ),
+            placement: vec![
+                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 6u32 }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 64i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 128i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreGold,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreGoldBuried,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(4i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -64i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 32i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreGoldLower,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreGoldBuried,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 1i32,
+                    })),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -64i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: -48i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreGravel,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreGravel,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(14i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::BelowTop(BelowTop { below_top: 0i8 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreIronMiddle,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreIron,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(10i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -24i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 56i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreIronSmall,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreIronSmall,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(10i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 72i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreIronUpper,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreIron,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(90i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: 80i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 384i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreLapis,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreLapis,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(2i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::Absolute(Absolute { absolute: -32i16 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 32i16 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreLapisBuried,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreLapisBuried,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(4i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 64i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreRedstone,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreRedstone,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(4i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 15i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCaveOreRedstoneLower,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCaveOreRedstone,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(8i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Trapezoid(TrapezoidHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom {
+                            above_bottom: -32i8,
+                        }),
+                        max_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 32i8 }),
+                        plateau: None,
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCrevasse,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCrevasse,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(16i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 24i8 }),
+                        max_inclusive: YOffset::BelowTop(BelowTop { below_top: 64i8 }),
+                    }),
+                }),
+                PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier {
+                    direction_of_search: BlockDirection::Down,
+                    target_condition: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_ICE_CREVASSE_REPLACEABLES,
+                    }),
+                    allowed_search_condition: Some(BlockPredicate::MatchingBlockTag(
+                        MatchingBlockTagPredicate {
+                            offset: OffsetBlocksBlockPredicate { offset: None },
+                            tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                        },
+                    )),
+                    max_steps: 8i32,
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IceCrystals,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IceCrystal,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: 48i32,
+                        max_inclusive: 64i32,
+                    })),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 256i16 }),
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(2i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier {
+                    direction_of_search: BlockDirection::Down,
+                    target_condition: BlockPredicate::MatchingBlocks(
+                        MatchingBlocksBlockPredicate {
+                            offset: OffsetBlocksBlockPredicate { offset: None },
+                            blocks: MatchingBlocksWrapper::Single(
+                                "minecraft:packed_ice".to_string(),
+                            ),
+                        },
+                    ),
+                    allowed_search_condition: Some(BlockPredicate::MatchingBlockTag(
+                        MatchingBlockTagPredicate {
+                            offset: OffsetBlocksBlockPredicate { offset: None },
+                            tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                        },
+                    )),
+                    max_steps: 32i32,
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(1i32),
+                    z: IntProvider::Constant(0i32),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
         pumpkin_data::placed_feature::PlacedFeature::IcePatch,
         PlacedFeature {
             feature: Feature::Named(pumpkin_data::configured_feature::ConfiguredFeature::IcePatch),
@@ -1835,9 +2302,10 @@ fn build_placed_features()
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
                     heightmap: HeightMap::MotionBlocking,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
@@ -1892,6 +2360,30 @@ fn build_placed_features()
         },
     );
     map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::IcicleCluster,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::IcicleCluster,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: 24i32,
+                        max_inclusive: 64i32,
+                    })),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 256i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
         pumpkin_data::placed_feature::PlacedFeature::JungleBush,
         PlacedFeature {
             feature: Feature::Named(
@@ -1901,13 +2393,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1924,13 +2412,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::JUNGLE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::JUNGLE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -1949,7 +2433,44 @@ fn build_placed_features()
                 }),
                 PlacementModifier::InSquare(SquarePlacementModifier),
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                blocks: MatchingBlocksWrapper::Single(
+                                    "minecraft:water".to_string(),
+                                ),
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Single(
+                                    "minecraft:water".to_string(),
+                                ),
+                            }),
+                            BlockPredicate::HasSturdyFace(HasSturdyFacePredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                },
+                                direction: BlockDirection::Up,
+                            }),
+                            BlockPredicate::Not(NotBlockPredicate {
+                                predicate: Box::new(BlockPredicate::MatchingBlockTag(
+                                    MatchingBlockTagPredicate {
+                                        offset: OffsetBlocksBlockPredicate {
+                                            offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                        },
+                                        tag:
+                                            pumpkin_data::tag::Block::MINECRAFT_CANNOT_SUPPORT_KELP,
+                                    },
+                                )),
+                            }),
+                        ],
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -1967,7 +2488,44 @@ fn build_placed_features()
                 }),
                 PlacementModifier::InSquare(SquarePlacementModifier),
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                blocks: MatchingBlocksWrapper::Single(
+                                    "minecraft:water".to_string(),
+                                ),
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Single(
+                                    "minecraft:water".to_string(),
+                                ),
+                            }),
+                            BlockPredicate::HasSturdyFace(HasSturdyFacePredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                },
+                                direction: BlockDirection::Up,
+                            }),
+                            BlockPredicate::Not(NotBlockPredicate {
+                                predicate: Box::new(BlockPredicate::MatchingBlockTag(
+                                    MatchingBlockTagPredicate {
+                                        offset: OffsetBlocksBlockPredicate {
+                                            offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                        },
+                                        tag:
+                                            pumpkin_data::tag::Block::MINECRAFT_CANNOT_SUPPORT_KELP,
+                                    },
+                                )),
+                            }),
+                        ],
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -2070,6 +2628,30 @@ fn build_placed_features()
         },
     );
     map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::LargeIcicle,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::LargeIcicle,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: 48i32,
+                        max_inclusive: 64i32,
+                    })),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 256i16 }),
+                    }),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
         pumpkin_data::placed_feature::PlacedFeature::LushCavesCeilingVegetation,
         PlacedFeature {
             feature: Feature::Named(
@@ -2099,9 +2681,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -2137,9 +2720,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -2173,9 +2757,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -2189,16 +2774,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("age".to_string(), "0".to_string());
-                            props.insert("hanging".to_string(), "false".to_string());
-                            props.insert("stage".to_string(), "0".to_string());
-                            props.insert("waterlogged".to_string(), "false".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::MANGROVE_PROPAGULE,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::MANGROVE_PROPAGULE,
+                            properties: None,
                         },
                     }),
                 },
@@ -2215,13 +2793,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::JUNGLE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::JUNGLE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2236,13 +2810,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2259,13 +2829,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2340,6 +2906,40 @@ fn build_placed_features()
                     count: IntProvider::Constant(4i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate {
+                            offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                        },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_NYLIUM,
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(64i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                    }),
+                }),
             ],
         },
     );
@@ -2351,13 +2951,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2374,13 +2970,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2397,13 +2989,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2418,13 +3006,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -2441,13 +3025,47 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
+                        },
+                    }),
+                },
+            )],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::OrangePoplar,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::OrangePoplar,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
+                        },
+                    }),
+                },
+            )],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::OrangePoplarLeafLitter,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::OrangePoplarLeafLitter,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -3296,21 +3914,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3370,13 +3989,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::PALE_OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::PALE_OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -3393,13 +4008,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::PALE_OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::PALE_OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -3414,21 +4025,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3465,21 +4077,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3516,21 +4129,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3567,21 +4181,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(24i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -5i32,
-                            max_inclusive: 5i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -5i32,
+                        max_inclusive: 5i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -5i32,
+                        max_inclusive: 5i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3600,21 +4215,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(10i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3625,13 +4241,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::CACTUS,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::CACTUS,
+                                    properties: None,
                                 },
                             }),
                         ],
@@ -3654,21 +4266,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(10i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3679,13 +4292,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::CACTUS,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::CACTUS,
+                                    properties: None,
                                 },
                             }),
                         ],
@@ -3708,21 +4317,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(10i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -3733,13 +4343,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::CACTUS,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::CACTUS,
+                                    properties: None,
                                 },
                             }),
                         ],
@@ -3765,21 +4371,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3803,21 +4410,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(4i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3844,21 +4452,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(4i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3885,21 +4494,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(4i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3924,21 +4534,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -3963,21 +4574,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4010,21 +4622,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4082,37 +4695,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -4122,21 +4731,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4182,37 +4792,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -4222,21 +4828,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4263,21 +4870,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4301,21 +4909,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4342,21 +4951,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4385,21 +4995,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4444,21 +5055,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(16i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4485,21 +5097,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4528,21 +5141,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4569,21 +5183,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4612,21 +5227,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4652,21 +5268,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4691,21 +5308,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -4734,21 +5352,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4785,21 +5404,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4841,21 +5461,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4897,21 +5518,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -4929,6 +5551,45 @@ fn build_placed_features()
                                 ),
                             }),
                         ],
+                    }),
+                }),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::PatchRedShrub,
+        PlacedFeature {
+            feature: Feature::Named(pumpkin_data::configured_feature::ConfiguredFeature::RedShrub),
+            placement: vec![
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::WorldSurfaceWg,
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(8i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
                     }),
                 }),
             ],
@@ -4958,21 +5619,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -5009,21 +5671,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: 0i32,
-                            max_inclusive: 0i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -5034,13 +5697,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::SUGAR_CANE,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::SUGAR_CANE,
+                                    properties: None,
                                 },
                             }),
                             BlockPredicate::AnyOf(AnyOfBlockPredicate {
@@ -5049,37 +5708,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -5103,21 +5758,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: 0i32,
-                            max_inclusive: 0i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -5128,13 +5784,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::SUGAR_CANE,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::SUGAR_CANE,
+                                    properties: None,
                                 },
                             }),
                             BlockPredicate::AnyOf(AnyOfBlockPredicate {
@@ -5143,37 +5795,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -5196,21 +5844,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: 0i32,
-                            max_inclusive: 0i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -5221,13 +5870,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::SUGAR_CANE,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::SUGAR_CANE,
+                                    properties: None,
                                 },
                             }),
                             BlockPredicate::AnyOf(AnyOfBlockPredicate {
@@ -5236,37 +5881,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -5290,21 +5931,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(20i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -4i32,
-                            max_inclusive: 4i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: 0i32,
-                            max_inclusive: 0i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
@@ -5315,13 +5957,9 @@ fn build_placed_features()
                             }),
                             BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                                 offset: OffsetBlocksBlockPredicate { offset: None },
-                                state: {
-                                    let mut props = std::collections::HashMap::new();
-                                    props.insert("age".to_string(), "0".to_string());
-                                    BlockStateCodec {
-                                        name: &pumpkin_data::Block::SUGAR_CANE,
-                                        properties: Some(props),
-                                    }
+                                state: BlockStateCodec {
+                                    name: &pumpkin_data::Block::SUGAR_CANE,
+                                    properties: None,
                                 },
                             }),
                             BlockPredicate::AnyOf(AnyOfBlockPredicate {
@@ -5330,37 +5968,33 @@ fn build_placed_features()
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(-1i32, -1i32, 0i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, 1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                     BlockPredicate::MatchingFluids(MatchingFluidsBlockPredicate {
                                         offset: OffsetBlocksBlockPredicate {
                                             offset: Some(Vector3::new(0i32, -1i32, -1i32)),
                                         },
-                                        fluids: MatchingBlocksWrapper::Multiple(vec![
+                                        fluids: MatchingBlocksWrapper::Single(
                                             "minecraft:water".to_string(),
-                                            "minecraft:flowing_water".to_string(),
-                                        ]),
+                                        ),
                                     }),
                                 ],
                             }),
@@ -5384,21 +6018,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5419,21 +6054,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5458,21 +6094,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5502,21 +6139,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5543,21 +6181,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(10i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5613,13 +6252,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -5634,13 +6269,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -5707,8 +6338,8 @@ fn build_placed_features()
                         max_inclusive: 5i32,
                     })),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::ClampedNormal(
                         ClampedNormalIntProvider {
                             mean: 0f32,
                             deviation: 3f32,
@@ -5716,12 +6347,20 @@ fn build_placed_features()
                             max_inclusive: 10i32,
                         },
                     )),
-                    y_spread: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                    y: IntProvider::Object(NormalIntProvider::ClampedNormal(
                         ClampedNormalIntProvider {
                             mean: 0f32,
                             deviation: 0.6f32,
                             min_inclusive: -2i32,
                             max_inclusive: 2i32,
+                        },
+                    )),
+                    z: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                        ClampedNormalIntProvider {
+                            mean: 0f32,
+                            deviation: 3f32,
+                            min_inclusive: -10i32,
+                            max_inclusive: 10i32,
                         },
                     )),
                 }),
@@ -5748,21 +6387,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(96i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -5773,168 +6413,44 @@ fn build_placed_features()
             ],
         },
     );
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: RedMushroomNormal , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: RedMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 512u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: RedMushroomOldGrowth , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: RedMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 171u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: RedMushroomSwamp , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: RedMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 64u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
+    map . insert (pumpkin_data :: placed_feature :: PlacedFeature :: RedMushroomTaiga , PlacedFeature { feature : Feature :: Named (pumpkin_data :: configured_feature :: ConfiguredFeature :: RedMushroom) , placement : vec ! [PlacementModifier :: RarityFilter (RarityFilterPlacementModifier { chance : 256u32 , }) , PlacementModifier :: InSquare (SquarePlacementModifier) , PlacementModifier :: Heightmap (HeightmapPlacementModifier { heightmap : HeightMap :: MotionBlocking , }) , PlacementModifier :: Biome (BiomePlacementModifier) , PlacementModifier :: Count (CountPlacementModifier { count : IntProvider :: Constant (96i32) , }) , PlacementModifier :: Offset (OffsetPlacementModifier { x : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , y : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 3i32 , max_inclusive : 3i32 , plateau : 0i32 })) , z : IntProvider :: Object (NormalIntProvider :: Trapezoid (TrapezoidIntProvider { min_inclusive : - 7i32 , max_inclusive : 7i32 , plateau : 0i32 })) , }) , PlacementModifier :: BlockPredicateFilter (BlockFilterPlacementModifier { predicate : BlockPredicate :: AllOf (AllOfBlockPredicate { predicates : vec ! [BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : None } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_AIR , }) , BlockPredicate :: AnyOf (AnyOfBlockPredicate { predicates : vec ! [BlockPredicate :: BelowHeightmap (BelowHeightmapBlockPredicate { heightmap : HeightMap :: MotionBlocking , }) , BlockPredicate :: MatchingBlockTag (MatchingBlockTagPredicate { offset : OffsetBlocksBlockPredicate { offset : Some (Vector3 :: new (0i32 , - 1i32 , 0i32)) } , tag : pumpkin_data :: tag :: Block :: MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT , })] , })] , }) , })] , }) ;
     map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::RedMushroomNormal,
+        pumpkin_data::placed_feature::PlacedFeature::RedPoplar,
         PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::RedMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 512u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+            feature: Feature::Named(pumpkin_data::configured_feature::ConfiguredFeature::RedPoplar),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
+                        },
                     }),
-                }),
-            ],
+                },
+            )],
         },
     );
     map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::RedMushroomOldGrowth,
+        pumpkin_data::placed_feature::PlacedFeature::RedPoplarLeafLitter,
         PlacedFeature {
             feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::RedMushroom,
+                pumpkin_data::configured_feature::ConfiguredFeature::RedPoplarLeafLitter,
             ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 171u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
+                        },
                     }),
-                }),
-            ],
-        },
-    );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::RedMushroomSwamp,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::RedMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 64u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
-        },
-    );
-    map.insert(
-        pumpkin_data::placed_feature::PlacedFeature::RedMushroomTaiga,
-        PlacedFeature {
-            feature: Feature::Named(
-                pumpkin_data::configured_feature::ConfiguredFeature::RedMushroom,
-            ),
-            placement: vec![
-                PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 256u32 }),
-                PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::MotionBlocking,
-                }),
-                PlacementModifier::Biome(BiomePlacementModifier),
-                PlacementModifier::Count(CountPlacementModifier {
-                    count: IntProvider::Constant(96i32),
-                }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -7i32,
-                            max_inclusive: 7i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -3i32,
-                            max_inclusive: 3i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                }),
-                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
-                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
-                        offset: OffsetBlocksBlockPredicate { offset: None },
-                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
-                    }),
-                }),
-            ],
+                },
+            )],
         },
     );
     map.insert(
@@ -5970,9 +6486,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6011,9 +6528,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6078,8 +6596,34 @@ fn build_placed_features()
             placement: vec![
                 PlacementModifier::RarityFilter(RarityFilterPlacementModifier { chance: 16u32 }),
                 PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(20i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
                 PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6093,11 +6637,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(32i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6111,11 +6678,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(48i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6129,11 +6719,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(40i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6147,11 +6760,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(80i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6165,11 +6801,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(48i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6183,11 +6842,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(48i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6201,11 +6883,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6219,11 +6924,34 @@ fn build_placed_features()
             ),
             placement: vec![
                 PlacementModifier::InSquare(SquarePlacementModifier),
-                PlacementModifier::Heightmap(HeightmapPlacementModifier {
-                    heightmap: HeightMap::OceanFloorWg,
-                }),
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(80i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        blocks: MatchingBlocksWrapper::Single("minecraft:water".to_string()),
+                    }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6238,6 +6966,66 @@ fn build_placed_features()
             placement: vec![
                 PlacementModifier::CountOnEveryLayer(CountOnEveryLayerPlacementModifier {
                     count: IntProvider::Constant(4i32),
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::SnowLayers,
+        PlacedFeature {
+            feature: Feature::Named(pumpkin_data::configured_feature::ConfiguredFeature::SnowLayer),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: 16i32,
+                        max_inclusive: 24i32,
+                    })),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::HeightRange(HeightRangePlacementModifier {
+                    height: HeightProvider::Uniform(UniformHeightProvider {
+                        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 0i8 }),
+                        max_inclusive: YOffset::Absolute(Absolute { absolute: 256i16 }),
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(32i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: 0i32,
+                        max_inclusive: 0i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier {
+                    direction_of_search: BlockDirection::Down,
+                    target_condition: BlockPredicate::Solid(SolidBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                    }),
+                    allowed_search_condition: Some(BlockPredicate::MatchingBlockTag(
+                        MatchingBlockTagPredicate {
+                            offset: OffsetBlocksBlockPredicate { offset: None },
+                            tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                        },
+                    )),
+                    max_steps: 32i32,
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6273,9 +7061,10 @@ fn build_placed_features()
                     )),
                     max_steps: 12i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
             ],
@@ -6438,13 +7227,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -6459,13 +7244,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -6537,9 +7318,10 @@ fn build_placed_features()
                     allowed_search_condition: None,
                     max_steps: 32i32,
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Constant(0i32),
-                    y_spread: IntProvider::Constant(-1i32),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
@@ -6577,8 +7359,8 @@ fn build_placed_features()
                         max_inclusive: 5i32,
                     })),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::ClampedNormal(
                         ClampedNormalIntProvider {
                             mean: 0f32,
                             deviation: 3f32,
@@ -6586,12 +7368,20 @@ fn build_placed_features()
                             max_inclusive: 10i32,
                         },
                     )),
-                    y_spread: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                    y: IntProvider::Object(NormalIntProvider::ClampedNormal(
                         ClampedNormalIntProvider {
                             mean: 0f32,
                             deviation: 0.6f32,
                             min_inclusive: -2i32,
                             max_inclusive: 2i32,
+                        },
+                    )),
+                    z: IntProvider::Object(NormalIntProvider::ClampedNormal(
+                        ClampedNormalIntProvider {
+                            mean: 0f32,
+                            deviation: 3f32,
+                            min_inclusive: -10i32,
+                            max_inclusive: 10i32,
                         },
                     )),
                 }),
@@ -6633,13 +7423,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -6656,13 +7442,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 },
@@ -6679,16 +7461,9 @@ fn build_placed_features()
                 BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("age".to_string(), "0".to_string());
-                            props.insert("hanging".to_string(), "false".to_string());
-                            props.insert("stage".to_string(), "0".to_string());
-                            props.insert("waterlogged".to_string(), "false".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::MANGROVE_PROPAGULE,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::MANGROVE_PROPAGULE,
+                            properties: None,
                         },
                     }),
                 },
@@ -6731,13 +7506,9 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
@@ -6780,13 +7551,9 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::BIRCH_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::BIRCH_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
@@ -6865,16 +7632,35 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::CHERRY_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::CHERRY_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
+            ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::TreesDappledForest,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::TreesDappledForest,
+            ),
+            placement: vec![
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(6i32),
+                }),
+                PlacementModifier::InSquare(SquarePlacementModifier),
+                PlacementModifier::SurfaceWaterDepthFilter(
+                    SurfaceWaterDepthFilterPlacementModifier {
+                        max_water_depth: 0i32,
+                    },
+                ),
+                PlacementModifier::Heightmap(HeightmapPlacementModifier {
+                    heightmap: HeightMap::OceanFloor,
+                }),
+                PlacementModifier::Biome(BiomePlacementModifier),
             ],
         },
     );
@@ -7137,13 +7923,9 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
@@ -7223,13 +8005,9 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::SPRUCE_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::SPRUCE_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
@@ -7306,13 +8084,9 @@ fn build_placed_features()
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
                         offset: OffsetBlocksBlockPredicate { offset: None },
-                        state: {
-                            let mut props = std::collections::HashMap::new();
-                            props.insert("stage".to_string(), "0".to_string());
-                            BlockStateCodec {
-                                name: &pumpkin_data::Block::OAK_SAPLING,
-                                properties: Some(props),
-                            }
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::OAK_SAPLING,
+                            properties: None,
                         },
                     }),
                 }),
@@ -7517,6 +8291,86 @@ fn build_placed_features()
                     }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Multiple(vec![
+                                    "minecraft:netherrack".to_string(),
+                                    "minecraft:warped_nylium".to_string(),
+                                    "minecraft:warped_wart_block".to_string(),
+                                ]),
+                            }),
+                        ],
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(64i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: -8i32,
+                        max_inclusive: 8i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: -4i32,
+                        max_inclusive: 4i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Uniform(UniformIntProvider {
+                        min_inclusive: -8i32,
+                        max_inclusive: 8i32,
+                    })),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(-1i32),
+                    z: IntProvider::Constant(0i32),
+                }),
+                PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier {
+                    direction_of_search: BlockDirection::Down,
+                    target_condition: BlockPredicate::Not(NotBlockPredicate {
+                        predicate: Box::new(BlockPredicate::MatchingBlockTag(
+                            MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            },
+                        )),
+                    }),
+                    allowed_search_condition: None,
+                    max_steps: 32i32,
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Constant(0i32),
+                    y: IntProvider::Constant(1i32),
+                    z: IntProvider::Constant(0i32),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Multiple(vec![
+                                    "minecraft:netherrack".to_string(),
+                                    "minecraft:warped_nylium".to_string(),
+                                    "minecraft:warped_wart_block".to_string(),
+                                ]),
+                            }),
+                        ],
+                    }),
+                }),
             ],
         },
     );
@@ -7610,6 +8464,40 @@ fn build_placed_features()
                     count: IntProvider::Constant(5i32),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate {
+                            offset: Some(Vector3::new(0i32, -1i32, 0i32)),
+                        },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_NYLIUM,
+                    }),
+                }),
+                PlacementModifier::Count(CountPlacementModifier {
+                    count: IntProvider::Constant(64i32),
+                }),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -3i32,
+                        max_inclusive: 3i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -7i32,
+                        max_inclusive: 7i32,
+                        plateau: 0i32,
+                    })),
+                }),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                    }),
+                }),
             ],
         },
     );
@@ -7645,6 +8533,25 @@ fn build_placed_features()
                     }),
                 }),
                 PlacementModifier::Biome(BiomePlacementModifier),
+                PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::AllOf(AllOfBlockPredicate {
+                        predicates: vec![
+                            BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
+                                offset: OffsetBlocksBlockPredicate { offset: None },
+                                tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                            }),
+                            BlockPredicate::MatchingBlocks(MatchingBlocksBlockPredicate {
+                                offset: OffsetBlocksBlockPredicate {
+                                    offset: Some(Vector3::new(0i32, 1i32, 0i32)),
+                                },
+                                blocks: MatchingBlocksWrapper::Multiple(vec![
+                                    "minecraft:netherrack".to_string(),
+                                    "minecraft:nether_wart_block".to_string(),
+                                ]),
+                            }),
+                        ],
+                    }),
+                }),
             ],
         },
     );
@@ -7667,21 +8574,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(64i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -7712,21 +8620,22 @@ fn build_placed_features()
                 PlacementModifier::Count(CountPlacementModifier {
                     count: IntProvider::Constant(8i32),
                 }),
-                PlacementModifier::RandomOffset(RandomOffsetPlacementModifier {
-                    xz_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -6i32,
-                            max_inclusive: 6i32,
-                            plateau: 0i32,
-                        },
-                    )),
-                    y_spread: IntProvider::Object(NormalIntProvider::Trapezoid(
-                        TrapezoidIntProvider {
-                            min_inclusive: -2i32,
-                            max_inclusive: 2i32,
-                            plateau: 0i32,
-                        },
-                    )),
+                PlacementModifier::Offset(OffsetPlacementModifier {
+                    x: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
+                    y: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -2i32,
+                        max_inclusive: 2i32,
+                        plateau: 0i32,
+                    })),
+                    z: IntProvider::Object(NormalIntProvider::Trapezoid(TrapezoidIntProvider {
+                        min_inclusive: -6i32,
+                        max_inclusive: 6i32,
+                        plateau: 0i32,
+                    })),
                 }),
                 PlacementModifier::BlockPredicateFilter(BlockFilterPlacementModifier {
                     predicate: BlockPredicate::MatchingBlockTag(MatchingBlockTagPredicate {
@@ -7735,6 +8644,44 @@ fn build_placed_features()
                     }),
                 }),
             ],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::YellowPoplar,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::YellowPoplar,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
+                        },
+                    }),
+                },
+            )],
+        },
+    );
+    map.insert(
+        pumpkin_data::placed_feature::PlacedFeature::YellowPoplarLeafLitter,
+        PlacedFeature {
+            feature: Feature::Named(
+                pumpkin_data::configured_feature::ConfiguredFeature::YellowPoplarLeafLitter,
+            ),
+            placement: vec![PlacementModifier::BlockPredicateFilter(
+                BlockFilterPlacementModifier {
+                    predicate: BlockPredicate::WouldSurvive(WouldSurviveBlockPredicate {
+                        offset: OffsetBlocksBlockPredicate { offset: None },
+                        state: BlockStateCodec {
+                            name: &pumpkin_data::Block::POPLAR_SAPLING,
+                            properties: None,
+                        },
+                    }),
+                },
+            )],
         },
     );
     map

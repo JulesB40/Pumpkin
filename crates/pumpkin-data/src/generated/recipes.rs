@@ -3,6 +3,59 @@ use crate::item::Item;
 use crate::tag::Taggable;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize)]
+pub enum SpecialCraftingRecipe {
+    Dye {
+        target: RecipeIngredientTypes,
+        dye: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    Imbue {
+        source: RecipeIngredientTypes,
+        material: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    ShieldDecoration {
+        banner: RecipeIngredientTypes,
+        target: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    BannerDuplicate {
+        banner: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    BookCloning {
+        source: RecipeIngredientTypes,
+        material: RecipeIngredientTypes,
+        allowed_generations: (i32, i32),
+        result: RecipeResultStruct,
+    },
+    FireworkStar {
+        shapes: &'static [(&'static str, RecipeIngredientTypes)],
+        trail: RecipeIngredientTypes,
+        twinkle: RecipeIngredientTypes,
+        fuel: RecipeIngredientTypes,
+        dye: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    FireworkStarFade {
+        target: RecipeIngredientTypes,
+        dye: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    FireworkRocket {
+        shell: RecipeIngredientTypes,
+        fuel: RecipeIngredientTypes,
+        star: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    MapExtending {
+        map: RecipeIngredientTypes,
+        material: RecipeIngredientTypes,
+        result: RecipeResultStruct,
+    },
+    RepairItem,
+}
+#[derive(Clone, Debug, Serialize)]
 pub enum CraftingRecipeTypes {
     CraftingShaped {
         category: RecipeCategoryTypes,
@@ -23,12 +76,14 @@ pub enum CraftingRecipeTypes {
         group: Option<&'static str>,
         input: RecipeIngredientTypes,
         material: RecipeIngredientTypes,
+        material_count: (u8, u8),
+        add_material_count_to_result: bool,
         result: RecipeResultStruct,
     },
     CraftingDecoratedPot {
         category: RecipeCategoryTypes,
     },
-    CraftingSpecial,
+    CraftingSpecial(SpecialCraftingRecipe),
 }
 #[allow(dead_code)]
 #[derive(Clone, Debug, Serialize)]
@@ -93,10 +148,23 @@ pub struct StonecutterRecipe {
     pub ingredient: RecipeIngredientTypes,
     pub result: RecipeResultStruct,
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct RecipeResultStruct {
     pub id: &'static str,
     pub count: u8,
+    #[serde(skip)]
+    pub components: &'static [(
+        crate::data_component::DataComponent,
+        &'static dyn crate::data_component_impl::DataComponentImpl,
+    )],
+}
+impl std::fmt::Debug for RecipeResultStruct {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RecipeResultStruct")
+            .field("id", &self.id)
+            .field("count", &self.count)
+            .finish_non_exhaustive()
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 pub enum RecipeIngredientTypes {
@@ -109,16 +177,14 @@ impl RecipeIngredientTypes {
     pub fn match_item(&self, item: &Item) -> bool {
         match self {
             Self::Simple(ingredient) => {
-                let name = format!("minecraft:{}", item.registry_key);
-                name == *ingredient
+                ingredient.strip_prefix("minecraft:") == Some(item.registry_key)
             }
             Self::Tagged(tag) => item
                 .is_tagged_with(tag)
                 .expect("Crafting recipe used invalid tag"),
-            Self::OneOf(ingredients) => {
-                let name = format!("minecraft:{}", item.registry_key);
-                ingredients.contains(&name.as_str())
-            }
+            Self::OneOf(ingredients) => ingredients
+                .iter()
+                .any(|ingredient| ingredient.strip_prefix("minecraft:") == Some(item.registry_key)),
         }
     }
 }
@@ -144,6 +210,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -153,6 +220,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -165,6 +233,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -179,6 +248,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -196,6 +266,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -213,6 +284,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -230,6 +302,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -239,6 +312,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -253,6 +327,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -267,6 +342,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -284,6 +360,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -298,6 +375,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -312,6 +390,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -326,6 +405,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -337,6 +417,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:acacia_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -355,6 +436,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:activator_rail",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -369,6 +451,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:amethyst_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -381,6 +464,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -392,6 +476,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -403,6 +488,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -414,6 +500,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -428,6 +515,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:anvil",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -445,6 +533,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:armor_stand",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -460,6 +549,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:arrow",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -479,6 +569,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -488,6 +579,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -500,6 +592,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_chest_raft",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -514,6 +607,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -531,6 +625,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -548,6 +643,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -565,6 +661,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -576,6 +673,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_mosaic",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -590,6 +688,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_mosaic_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -604,6 +703,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_mosaic_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -613,6 +713,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_planks",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -627,6 +728,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -641,6 +743,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_raft",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -655,6 +758,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -672,6 +776,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -686,6 +791,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -700,6 +806,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -714,6 +821,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bamboo_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -731,6 +839,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:barrel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -746,6 +855,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:beacon",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -760,6 +870,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:beehive",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -777,6 +888,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:beetroot_soup",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -788,6 +900,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -797,6 +910,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -809,6 +923,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -820,6 +935,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -834,6 +950,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -848,6 +965,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -865,6 +983,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -874,6 +993,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -885,6 +1005,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -899,6 +1020,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -913,6 +1035,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -924,6 +1047,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -935,6 +1059,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -946,6 +1071,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -957,6 +1083,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:birch_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -971,8 +1098,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:black_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:black_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -985,6 +1121,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -992,9 +1129,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:black_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:black_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1007,17 +1147,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:black_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:black_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1037,6 +1179,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:black_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:black_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:black_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:black_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:black_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:black_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1046,6 +1234,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1055,6 +1244,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1070,6 +1260,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -1077,9 +1268,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:black_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:black_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1094,6 +1288,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1108,6 +1303,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1122,6 +1318,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1136,6 +1333,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:black_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:black_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:black_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:black_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1147,6 +1369,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1158,6 +1381,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1169,6 +1393,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1184,6 +1409,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blast_furnace",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1193,6 +1419,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blaze_powder",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1207,8 +1434,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:blue_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:blue_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -1221,6 +1457,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -1228,9 +1465,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:blue_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:blue_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1243,17 +1483,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:blue_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:blue_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1273,6 +1515,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:blue_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:blue_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:blue_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1282,6 +1570,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1291,6 +1580,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1306,6 +1596,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1325,6 +1616,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_ice",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -1332,9 +1624,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:blue_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:blue_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1349,6 +1644,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1363,6 +1659,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1377,6 +1674,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1391,6 +1689,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:blue_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:blue_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1415,6 +1738,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bolt_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1426,6 +1750,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bone_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1435,6 +1760,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bone_meal",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1444,6 +1770,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bone_meal",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1458,8 +1785,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:book",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BookCloning {
+        source: RecipeIngredientTypes::Simple("minecraft:written_book"),
+        material: RecipeIngredientTypes::Tagged("#minecraft:book_cloning_target"),
+        allowed_generations: (0i32, 1i32),
+        result: RecipeResultStruct {
+            id: "minecraft:written_book",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Building,
         group: None,
@@ -1472,6 +1810,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bookshelf",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1484,6 +1823,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bordure_indented_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1498,6 +1838,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bow",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1509,6 +1850,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bowl",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1520,6 +1862,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bread",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1537,6 +1880,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brewing_stand",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1548,6 +1892,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1559,6 +1904,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1570,6 +1916,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1581,6 +1928,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1595,8 +1943,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:brown_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:brown_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -1609,6 +1966,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -1616,9 +1974,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:brown_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:brown_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1631,17 +1992,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:brown_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:brown_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1661,6 +2024,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:brown_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:brown_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:brown_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1670,6 +2079,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1685,6 +2095,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -1692,9 +2103,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:brown_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:brown_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1709,6 +2123,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1723,6 +2138,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1737,6 +2153,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1751,6 +2168,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:brown_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:brown_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1766,6 +2208,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brush",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1777,6 +2220,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bucket",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1791,6 +2235,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1807,6 +2252,55 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cake",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:calcite"))],
+        pattern: &["#", "#"],
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_pillar",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:calcite"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:calcite"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:calcite"))],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_wall",
+            count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1824,6 +2318,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:calibrated_sculk_sensor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1839,6 +2334,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:campfire",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1853,6 +2349,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1867,6 +2364,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:carrot_on_a_stick",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1881,6 +2379,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cartography_table",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1892,6 +2391,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cauldron",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1906,6 +2406,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1915,6 +2416,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -1927,6 +2429,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1941,6 +2444,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1958,6 +2462,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1975,6 +2480,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -1992,6 +2498,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2001,6 +2508,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2015,6 +2523,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2029,6 +2538,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2046,6 +2556,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2060,6 +2571,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2074,6 +2586,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2088,6 +2601,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2099,6 +2613,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cherry_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2110,6 +2625,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2122,6 +2638,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chest_minecart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2139,6 +2656,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_bookshelf",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2153,6 +2671,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_cinnabar",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2167,6 +2686,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2181,6 +2701,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2195,6 +2716,22 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_nether_bricks",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:packed_ice_brick_slab"),
+        )],
+        pattern: &["#", "#"],
+        result: RecipeResultStruct {
+            id: "minecraft:chiseled_packed_ice",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2209,6 +2746,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_polished_blackstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2220,6 +2758,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_quartz_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2234,6 +2773,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_red_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2248,6 +2788,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_resin_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2262,6 +2803,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2276,6 +2818,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2287,6 +2830,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_sulfur",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2298,6 +2842,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2312,6 +2857,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2326,6 +2872,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2340,6 +2887,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2354,6 +2902,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2368,6 +2917,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2379,6 +2929,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2390,6 +2941,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2401,6 +2953,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2412,6 +2965,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:clay",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2426,6 +2980,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:clock",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2435,6 +2990,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:coal",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2446,6 +3002,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:coal_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2460,6 +3017,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:coarse_dirt",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2478,6 +3036,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:coast_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2492,6 +3051,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2506,6 +3066,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2520,6 +3081,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2531,6 +3093,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2542,6 +3105,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2553,6 +3117,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2571,6 +3136,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:comparator",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2585,6 +3151,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:compass",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2599,6 +3166,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:composter",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2619,6 +3187,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:conduit",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2633,6 +3202,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cookie",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2650,6 +3220,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2661,6 +3232,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_bars",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2672,6 +3244,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2683,6 +3256,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_boots",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2698,6 +3272,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2715,6 +3290,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2729,6 +3305,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2740,6 +3317,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2751,6 +3329,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2762,6 +3341,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2773,6 +3353,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2790,6 +3371,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2799,6 +3381,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2813,6 +3396,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2824,6 +3408,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2841,6 +3426,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2852,6 +3438,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_leggings",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -2861,6 +3448,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_nugget",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2878,6 +3466,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2895,6 +3484,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2912,6 +3502,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2929,6 +3520,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2950,6 +3542,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_torch",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2961,6 +3554,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2980,6 +3574,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crafter",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -2991,6 +3586,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crafting_table",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3001,10 +3597,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             ('L', RecipeIngredientTypes::Simple("minecraft:pale_oak_log")),
             ('R', RecipeIngredientTypes::Simple("minecraft:resin_block")),
         ],
-        pattern: &[" L ", " R ", " L "],
+        pattern: &["L", "R", "L"],
         result: RecipeResultStruct {
             id: "minecraft:creaking_heart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3017,6 +3614,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:creeper_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3026,6 +3624,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3040,6 +3639,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3057,6 +3657,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3074,6 +3675,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3091,6 +3693,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3102,6 +3705,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_hyphae",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3111,6 +3715,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3125,6 +3730,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3139,6 +3745,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3156,6 +3763,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3170,6 +3778,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3184,6 +3793,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3198,6 +3808,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crimson_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3217,6 +3828,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:crossbow",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3228,6 +3840,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3239,6 +3852,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3250,6 +3864,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3264,6 +3879,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_red_sandstone",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3278,6 +3894,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_red_sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3289,6 +3906,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_sandstone",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3303,6 +3921,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3317,8 +3936,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:cyan_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -3331,6 +3959,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -3338,9 +3967,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:cyan_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:cyan_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3353,17 +3985,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:cyan_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:cyan_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3383,6 +4017,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:cyan_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:cyan_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:cyan_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3395,6 +4075,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3404,6 +4085,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3419,6 +4101,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -3426,9 +4109,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:cyan_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:cyan_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3443,6 +4129,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3457,6 +4144,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3471,6 +4159,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3485,6 +4174,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:cyan_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:cyan_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3499,6 +4213,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3508,6 +4223,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3520,6 +4236,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3534,6 +4251,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3551,6 +4269,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3568,6 +4287,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3585,6 +4305,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3594,6 +4315,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3608,6 +4330,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3622,6 +4345,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3639,6 +4363,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3653,6 +4378,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3667,6 +4393,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3681,6 +4408,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3692,6 +4420,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_oak_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3709,6 +4438,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_prismarine",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3723,6 +4453,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_prismarine_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3737,6 +4468,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_prismarine_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3755,6 +4487,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:daylight_detector",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingDecoratedPot {
@@ -3769,6 +4502,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:decorated_pot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3783,6 +4517,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3797,6 +4532,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3811,6 +4547,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3825,6 +4562,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3839,6 +4577,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3853,6 +4592,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3867,6 +4607,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3881,6 +4622,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tiles",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3899,6 +4641,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:detector_rail",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -3908,6 +4651,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3925,6 +4669,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3936,6 +4681,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3947,6 +4693,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_boots",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3958,6 +4705,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3969,6 +4717,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3986,6 +4735,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -3997,6 +4747,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_leggings",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4014,6 +4765,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4031,6 +4783,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4048,6 +4801,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4065,6 +4819,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4079,6 +4834,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4090,6 +4846,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4101,6 +4858,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4112,6 +4870,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4127,6 +4886,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dispenser",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4141,6 +4901,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dried_ghast",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4150,6 +4911,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dried_kelp",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4161,6 +4923,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dried_kelp_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4175,6 +4938,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dripstone_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4189,6 +4953,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dropper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -4207,6 +4972,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:dune_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4235,6 +5001,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4263,6 +5030,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:black_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:black_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4291,6 +5088,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4319,6 +5117,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:black_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:black_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:black_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:black_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4347,6 +5204,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4375,6 +5233,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4403,6 +5291,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4431,6 +5320,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:blue_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4459,6 +5407,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4487,6 +5436,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:brown_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4515,6 +5494,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4543,6 +5523,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:brown_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:brown_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:brown_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4571,6 +5610,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4599,6 +5639,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:cyan_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4627,6 +5697,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4655,6 +5726,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:cyan_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:cyan_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4683,6 +5813,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4711,6 +5842,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4739,6 +5900,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4767,6 +5929,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4795,6 +6016,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4823,6 +6045,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:green_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:green_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4851,6 +6103,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4879,6 +6132,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:green_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:green_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:green_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:green_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4907,6 +6219,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4935,6 +6248,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4963,6 +6306,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -4991,6 +6335,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_blue_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5019,6 +6422,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5047,6 +6451,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5075,6 +6509,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5103,6 +6538,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:light_gray_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5131,6 +6625,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5159,6 +6654,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:lime_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5187,6 +6712,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5215,6 +6741,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:lime_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:lime_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5243,6 +6828,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5271,6 +6857,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:magenta_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5299,6 +6915,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5327,6 +6944,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:magenta_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:magenta_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5355,6 +7031,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5383,6 +7060,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:orange_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5411,6 +7118,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5439,6 +7147,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:orange_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:orange_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5467,6 +7234,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5495,6 +7263,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:pink_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5523,6 +7321,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5551,6 +7350,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:pink_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:pink_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5579,6 +7437,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5607,6 +7466,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:purple_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5635,6 +7524,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5663,6 +7553,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:purple_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:purple_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5691,6 +7640,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5719,6 +7669,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:red_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:red_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5747,6 +7727,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5775,6 +7756,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:red_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:red_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:red_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:red_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5803,6 +7843,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5831,6 +7872,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:white_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:yellow_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:white_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5859,6 +7930,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5887,6 +7959,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:white_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:yellow_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:white_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:white_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:yellow_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:white_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5915,6 +8046,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5943,6 +8075,36 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_carpet",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion_dye"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:yellow_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_cushion",
+                "minecraft:orange_cushion",
+                "minecraft:magenta_cushion",
+                "minecraft:light_blue_cushion",
+                "minecraft:lime_cushion",
+                "minecraft:pink_cushion",
+                "minecraft:gray_cushion",
+                "minecraft:light_gray_cushion",
+                "minecraft:cyan_cushion",
+                "minecraft:purple_cushion",
+                "minecraft:blue_cushion",
+                "minecraft:brown_cushion",
+                "minecraft:green_cushion",
+                "minecraft:red_cushion",
+                "minecraft:black_cushion",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5971,6 +8133,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -5999,6 +8162,65 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_slabs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:yellow_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_slab",
+                "minecraft:orange_wool_slab",
+                "minecraft:magenta_wool_slab",
+                "minecraft:light_blue_wool_slab",
+                "minecraft:lime_wool_slab",
+                "minecraft:pink_wool_slab",
+                "minecraft:gray_wool_slab",
+                "minecraft:light_gray_wool_slab",
+                "minecraft:cyan_wool_slab",
+                "minecraft:purple_wool_slab",
+                "minecraft:blue_wool_slab",
+                "minecraft:brown_wool_slab",
+                "minecraft:green_wool_slab",
+                "minecraft:red_wool_slab",
+                "minecraft:black_wool_slab",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_wool_slab",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wool_stairs"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:yellow_dye"),
+            RecipeIngredientTypes::OneOf(&[
+                "minecraft:white_wool_stairs",
+                "minecraft:orange_wool_stairs",
+                "minecraft:magenta_wool_stairs",
+                "minecraft:light_blue_wool_stairs",
+                "minecraft:lime_wool_stairs",
+                "minecraft:pink_wool_stairs",
+                "minecraft:gray_wool_stairs",
+                "minecraft:light_gray_wool_stairs",
+                "minecraft:cyan_wool_stairs",
+                "minecraft:purple_wool_stairs",
+                "minecraft:blue_wool_stairs",
+                "minecraft:brown_wool_stairs",
+                "minecraft:green_wool_stairs",
+                "minecraft:red_wool_stairs",
+                "minecraft:black_wool_stairs",
+            ]),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_wool_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6008,6 +8230,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:emerald",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6019,6 +8242,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:emerald_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6034,6 +8258,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:enchanting_table",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6049,6 +8274,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_crystal",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6066,6 +8292,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_rod",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6080,6 +8307,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6094,6 +8322,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6108,6 +8337,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6119,6 +8349,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6133,6 +8364,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:ender_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6145,6 +8377,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:ender_eye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6159,6 +8392,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6177,6 +8411,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6191,6 +8426,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6205,6 +8441,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6219,6 +8456,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6233,6 +8471,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6251,6 +8490,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:eye_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6264,6 +8504,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:fermented_spider_eye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6276,6 +8517,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:field_masoned_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6289,8 +8531,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:fire_charge",
             count: 3u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::FireworkRocket {
+        shell: RecipeIngredientTypes::Simple("minecraft:paper"),
+        fuel: RecipeIngredientTypes::Simple("minecraft:gunpowder"),
+        star: RecipeIngredientTypes::Simple("minecraft:firework_star"),
+        result: RecipeResultStruct {
+            id: "minecraft:firework_rocket",
+            count: 3u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShapeless {
         category: RecipeCategoryTypes::Misc,
         group: None,
@@ -6301,8 +8554,44 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:firework_rocket",
             count: 3u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::FireworkStar {
+        shapes: &[
+            ("burst", RecipeIngredientTypes::Simple("minecraft:feather")),
+            (
+                "creeper",
+                RecipeIngredientTypes::Tagged("#minecraft:skulls"),
+            ),
+            (
+                "large_ball",
+                RecipeIngredientTypes::Simple("minecraft:fire_charge"),
+            ),
+            (
+                "star",
+                RecipeIngredientTypes::Simple("minecraft:gold_nugget"),
+            ),
+        ],
+        trail: RecipeIngredientTypes::Simple("minecraft:diamond"),
+        twinkle: RecipeIngredientTypes::Simple("minecraft:glowstone_dust"),
+        fuel: RecipeIngredientTypes::Simple("minecraft:gunpowder"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:firework_star",
+            count: 1u8,
+            components: &[],
+        },
+    }),
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::FireworkStarFade {
+        target: RecipeIngredientTypes::Simple("minecraft:firework_star"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:firework_star",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Equipment,
         group: None,
@@ -6315,6 +8604,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:fishing_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6329,6 +8619,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:fletching_table",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6341,6 +8632,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:flint_and_steel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6359,6 +8651,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:flow_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6371,6 +8664,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:flower_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6382,6 +8676,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:flower_pot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6396,6 +8691,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:furnace",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6408,6 +8704,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:furnace_minecart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6419,6 +8716,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:glass_bottle",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6430,6 +8728,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6444,6 +8743,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:glistering_melon_slice",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6456,6 +8756,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:glow_item_frame",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6470,6 +8771,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:glowstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6481,6 +8783,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6490,6 +8793,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6501,6 +8805,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6510,6 +8815,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_nugget",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6524,6 +8830,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_apple",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6541,6 +8848,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6552,6 +8860,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_boots",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6566,6 +8875,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_carrot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6577,6 +8887,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6591,6 +8902,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_dandelion",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6602,6 +8914,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6619,6 +8932,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6630,6 +8944,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_leggings",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6647,6 +8962,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6664,6 +8980,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6681,6 +8998,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6698,6 +9016,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:golden_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6710,6 +9029,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6721,6 +9041,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6732,6 +9053,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6743,6 +9065,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6757,8 +9080,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:gray_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:gray_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -6771,6 +9103,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -6778,9 +9111,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:gray_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:gray_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6793,17 +9129,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:gray_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:gray_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6823,6 +9161,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:gray_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:gray_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:gray_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6835,6 +9219,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6844,6 +9229,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6859,6 +9245,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -6866,9 +9253,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:gray_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:gray_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6883,6 +9273,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6897,6 +9288,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6911,6 +9303,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6925,6 +9318,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:gray_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:gray_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:gray_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -6939,8 +9357,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:green_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:green_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -6953,6 +9380,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -6960,9 +9388,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:green_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:green_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -6975,17 +9406,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:green_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:green_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7005,6 +9438,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:green_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:green_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:green_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:green_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:green_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:green_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7020,6 +9499,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -7027,9 +9507,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:green_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:green_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7044,6 +9527,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7058,6 +9542,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7072,6 +9557,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7086,6 +9572,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:green_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:green_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:green_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:green_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7101,6 +9612,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:grindstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7120,6 +9632,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:hay_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7131,6 +9644,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:heavy_weighted_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7142,6 +9656,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:honey_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7157,6 +9672,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:honey_bottle",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7168,6 +9684,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:honeycomb_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7182,6 +9699,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:hopper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7194,6 +9712,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:hopper_minecart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7212,6 +9731,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:host_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7229,6 +9749,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7240,6 +9761,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_bars",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7251,6 +9773,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7262,6 +9785,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_boots",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7276,6 +9800,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7287,6 +9812,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7298,6 +9824,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7309,6 +9836,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7326,6 +9854,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7335,6 +9864,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7346,6 +9876,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7357,6 +9888,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_leggings",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7366,6 +9898,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_nugget",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7383,6 +9916,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7400,6 +9934,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7417,6 +9952,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7434,6 +9970,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7445,6 +9982,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7459,6 +9997,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:item_frame",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7476,6 +10015,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jack_o_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7490,6 +10030,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jukebox",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7504,6 +10045,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7513,6 +10055,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7525,6 +10068,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7539,6 +10083,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7556,6 +10101,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7573,6 +10119,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7590,6 +10137,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7599,6 +10147,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7613,6 +10162,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7627,6 +10177,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7644,6 +10195,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7658,6 +10210,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7672,6 +10225,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7686,6 +10240,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7697,6 +10252,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:jungle_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7708,6 +10264,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:ladder",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7722,6 +10279,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7733,6 +10291,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lapis_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7742,6 +10301,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lapis_lazuli",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7753,6 +10313,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lead",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7764,6 +10325,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7775,8 +10337,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather_boots",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:leather_boots"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:leather_boots",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Equipment,
         group: None,
@@ -7786,8 +10358,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:leather_chestplate"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:leather_chestplate",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Equipment,
         group: None,
@@ -7797,8 +10379,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather_helmet",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:leather_helmet"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:leather_helmet",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: None,
@@ -7808,8 +10400,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather_horse_armor",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:leather_horse_armor"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:leather_horse_armor",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Equipment,
         group: None,
@@ -7819,8 +10421,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:leather_leggings",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:leather_leggings"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:leather_leggings",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Restone,
         group: None,
@@ -7836,6 +10448,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lectern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7850,6 +10463,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lever",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7867,8 +10481,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:light_blue_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -7884,6 +10507,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -7891,9 +10515,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:light_blue_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:light_blue_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7906,11 +10533,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[(
             '#',
@@ -7920,6 +10548,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7939,6 +10568,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_blue_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_blue_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_blue_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7948,6 +10623,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -7960,6 +10636,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -7978,6 +10655,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -7985,9 +10663,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:light_blue_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:light_blue_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8005,6 +10686,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8019,6 +10701,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8036,6 +10719,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8053,6 +10737,37 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_blue_wool"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_blue_wool"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8070,8 +10785,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:light_gray_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -8087,6 +10811,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8094,9 +10819,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:light_gray_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:light_gray_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8109,11 +10837,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[(
             '#',
@@ -8123,6 +10852,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8142,6 +10872,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_gray_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_gray_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_gray_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8151,6 +10927,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8164,6 +10941,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_dye",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8176,6 +10954,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8185,6 +10964,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8194,6 +10974,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8212,6 +10993,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8219,9 +11001,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:light_gray_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:light_gray_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8239,6 +11024,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8253,6 +11039,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8270,6 +11057,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8287,6 +11075,37 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_gray_wool"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:light_gray_wool"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8298,6 +11117,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_weighted_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8309,6 +11129,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lightning_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8323,8 +11144,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:lime_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:lime_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -8337,6 +11167,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8344,9 +11175,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:lime_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:lime_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8359,17 +11193,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:lime_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:lime_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8389,6 +11225,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:lime_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:lime_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:lime_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8401,6 +11283,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8416,6 +11299,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8423,9 +11307,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:lime_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:lime_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8440,6 +11327,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8454,6 +11342,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8468,6 +11357,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8482,6 +11372,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:lime_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:lime_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:lime_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8499,6 +11414,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:lodestone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8513,6 +11429,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:loom",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8523,10 +11440,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             ('#', RecipeIngredientTypes::Simple("minecraft:heavy_core")),
             ('I', RecipeIngredientTypes::Simple("minecraft:breeze_rod")),
         ],
-        pattern: &[" # ", " I "],
+        pattern: &["#", "I"],
         result: RecipeResultStruct {
             id: "minecraft:mace",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8541,8 +11459,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:magenta_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -8555,6 +11482,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8562,9 +11490,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:magenta_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:magenta_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8577,17 +11508,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:magenta_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:magenta_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8607,6 +11540,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:magenta_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:magenta_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:magenta_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8616,6 +11595,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8629,6 +11609,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_dye",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8643,6 +11624,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_dye",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8652,6 +11634,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8664,6 +11647,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8679,6 +11663,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -8686,9 +11671,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:magenta_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:magenta_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8703,6 +11691,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8717,6 +11706,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8731,6 +11721,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8745,6 +11736,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:magenta_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:magenta_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8756,6 +11772,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magma_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8768,6 +11785,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:magma_cream",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8782,6 +11800,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8791,6 +11810,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8803,6 +11823,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8817,6 +11838,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8834,6 +11856,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8851,6 +11874,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8868,6 +11892,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -8877,6 +11902,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8891,6 +11917,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8905,6 +11932,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8922,6 +11950,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8936,6 +11965,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8950,6 +11980,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8964,6 +11995,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8975,6 +12007,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mangrove_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -8989,18 +12022,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:map",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
         category: RecipeCategoryTypes::Misc,
         group: Some("map_cloning"),
-        input: RecipeIngredientTypes::Simple("minecraft:filled_map"),
+        input: RecipeIngredientTypes::Tagged("#minecraft:clonable_maps"),
         material: RecipeIngredientTypes::Simple("minecraft:map"),
+        material_count: (1u8, 8u8),
+        add_material_count_to_result: true,
         result: RecipeResultStruct {
-            id: "minecraft:filled_map",
+            id: "minecraft:air",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::MapExtending {
+        map: RecipeIngredientTypes::Tagged("#minecraft:extendable_maps"),
+        material: RecipeIngredientTypes::Simple("minecraft:paper"),
+        result: RecipeResultStruct {
+            id: "minecraft:air",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShapeless {
         category: RecipeCategoryTypes::Building,
         group: None,
@@ -9018,6 +12064,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:melon",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9027,6 +12074,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:melon_seeds",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9038,6 +12086,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:minecart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9050,6 +12099,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mojang_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9061,6 +12111,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:moss_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9073,6 +12124,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9085,6 +12137,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9099,6 +12152,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9113,6 +12167,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9127,6 +12182,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9141,6 +12197,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9155,6 +12212,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9169,6 +12227,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9181,6 +12240,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9193,6 +12253,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9204,6 +12265,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9215,6 +12277,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9226,6 +12289,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9237,6 +12301,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9249,19 +12314,21 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:muddy_mangrove_roots",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
         category: RecipeCategoryTypes::Misc,
-        group: None,
+        group: Some("mushroom_stew"),
         ingredients: &[
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:bowl"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:mushroom_stew",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9281,6 +12348,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:music_disc_5",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9298,6 +12366,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:name_tag",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9315,6 +12384,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_fence",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9329,6 +12399,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9343,6 +12414,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9357,6 +12429,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9368,6 +12441,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9387,6 +12461,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_wart_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9401,6 +12476,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9419,6 +12495,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_ingot",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9428,6 +12505,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_ingot",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9446,6 +12524,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_upgrade_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9460,6 +12539,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:note_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9471,6 +12551,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9480,6 +12561,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9492,6 +12574,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9503,6 +12586,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9517,6 +12601,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9531,6 +12616,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9548,6 +12634,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9557,6 +12644,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9568,6 +12656,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9582,6 +12671,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9596,6 +12686,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9607,6 +12698,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9618,6 +12710,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9629,6 +12722,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9640,6 +12734,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oak_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9655,6 +12750,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:observer",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9669,8 +12765,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:orange_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:orange_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -9683,6 +12788,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -9690,9 +12796,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:orange_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:orange_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9705,17 +12814,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:orange_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:orange_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9735,6 +12846,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:orange_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:orange_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:orange_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9744,6 +12901,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9753,6 +12911,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9765,6 +12924,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9774,6 +12934,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9789,6 +12950,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -9796,9 +12958,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:orange_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:orange_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9813,6 +12978,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9827,6 +12993,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9841,6 +13008,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9855,6 +13023,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:orange_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:orange_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:orange_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9869,6 +13062,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9887,6 +13081,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9901,6 +13096,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9915,6 +13111,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9929,6 +13126,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9943,6 +13141,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9962,6 +13161,64 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:packed_ice",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        )],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_wall",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:packed_ice"))],
+        pattern: &["##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_bricks",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -9974,6 +13231,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:packed_mud",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -9988,6 +13246,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:painting",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10002,6 +13261,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_moss_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10016,6 +13276,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10025,6 +13286,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10037,6 +13299,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10051,6 +13314,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10068,6 +13332,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10085,6 +13350,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10102,6 +13368,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10111,6 +13378,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10125,6 +13393,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10139,6 +13408,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10156,6 +13426,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10170,6 +13441,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10184,6 +13456,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10198,6 +13471,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10209,6 +13483,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pale_oak_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10220,6 +13495,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:paper",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10234,8 +13510,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:pink_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:pink_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -10248,6 +13533,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -10255,9 +13541,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:pink_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:pink_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10270,17 +13559,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:pink_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:pink_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10300,6 +13591,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:pink_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:pink_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:pink_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10309,6 +13646,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10318,6 +13656,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10327,6 +13666,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10336,6 +13676,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10348,6 +13689,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10363,6 +13705,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -10370,9 +13713,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:pink_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:pink_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10387,6 +13733,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10401,6 +13748,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10415,6 +13763,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10429,6 +13778,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:pink_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:pink_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:pink_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10445,6 +13819,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:piston",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10456,6 +13831,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10470,6 +13846,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10484,6 +13861,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10495,6 +13873,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_basalt",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10506,6 +13885,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10520,6 +13900,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10534,6 +13915,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10548,6 +13930,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10562,6 +13945,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10573,6 +13957,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10587,6 +13972,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10601,6 +13987,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10615,6 +14002,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10629,6 +14017,124 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_wall",
             count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('S', RecipeIngredientTypes::Simple("minecraft:calcite"))],
+        pattern: &["SS", "SS"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        )],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_wall",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        )],
+        pattern: &["##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_bricks",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        )],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_wall",
+            count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10640,6 +14146,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10654,6 +14161,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10668,6 +14176,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10682,6 +14191,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10696,6 +14206,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10710,6 +14221,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10724,6 +14236,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10738,6 +14251,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10749,6 +14263,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10763,6 +14278,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10777,6 +14293,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10788,6 +14305,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10802,6 +14320,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10816,6 +14335,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10827,6 +14347,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10841,6 +14362,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10855,6 +14377,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10869,6 +14392,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10880,6 +14404,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10894,6 +14419,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10908,6 +14434,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10922,6 +14449,229 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_wall",
             count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("boat"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["# #", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_boat",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Restone,
+        group: Some("wooden_button"),
+        ingredients: &[RecipeIngredientTypes::Simple("minecraft:poplar_planks")],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_button",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("chest_boat"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:chest"),
+            RecipeIngredientTypes::Simple("minecraft:poplar_boat"),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_chest_boat",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Restone,
+        group: Some("wooden_door"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["##", "##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_door",
+            count: 3u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("wooden_fence"),
+        show_notification: true,
+        key: &[
+            ('#', RecipeIngredientTypes::Simple("minecraft:stick")),
+            (
+                'W',
+                RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+            ),
+        ],
+        pattern: &["W#W", "W#W"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_fence",
+            count: 3u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Restone,
+        group: Some("wooden_fence_gate"),
+        show_notification: true,
+        key: &[
+            ('#', RecipeIngredientTypes::Simple("minecraft:stick")),
+            (
+                'W',
+                RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+            ),
+        ],
+        pattern: &["#W#", "#W#"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_fence_gate",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("wooden_hanging_sign"),
+        show_notification: true,
+        key: &[
+            (
+                '#',
+                RecipeIngredientTypes::Simple("minecraft:stripped_poplar_log"),
+            ),
+            ('X', RecipeIngredientTypes::Simple("minecraft:iron_chain")),
+        ],
+        pattern: &["X X", "###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_hanging_sign",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Building,
+        group: Some("planks"),
+        ingredients: &[RecipeIngredientTypes::Tagged("#minecraft:poplar_logs")],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_planks",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Restone,
+        group: Some("wooden_pressure_plate"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["##"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_pressure_plate",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("shelf"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:stripped_poplar_log"),
+        )],
+        pattern: &["###", "   ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_shelf",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("wooden_sign"),
+        show_notification: true,
+        key: &[
+            (
+                '#',
+                RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+            ),
+            ('X', RecipeIngredientTypes::Simple("minecraft:stick")),
+        ],
+        pattern: &["###", "###", " X "],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_sign",
+            count: 3u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wooden_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("wooden_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Restone,
+        group: Some("wooden_trapdoor"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:poplar_planks"),
+        )],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_trapdoor",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("bark"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:poplar_log"))],
+        pattern: &["##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:poplar_wood",
+            count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -10941,6 +14691,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:potent_sulfur",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10956,6 +14707,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:powered_rail",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10970,6 +14722,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10984,6 +14737,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -10998,6 +14752,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11017,6 +14772,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11028,6 +14784,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11039,6 +14796,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11050,6 +14808,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11063,6 +14822,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pumpkin_pie",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11072,6 +14832,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:pumpkin_seeds",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11086,8 +14847,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:purple_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:purple_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -11100,6 +14870,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -11107,9 +14878,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:purple_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:purple_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11122,17 +14896,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:purple_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:purple_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11152,6 +14928,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:purple_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:purple_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:purple_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11164,6 +14986,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11179,6 +15002,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -11186,9 +15010,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:purple_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:purple_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11203,6 +15030,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11217,6 +15045,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11231,6 +15060,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11245,6 +15075,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:purple_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:purple_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:purple_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11259,6 +15114,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_block",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11270,6 +15126,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_pillar",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11284,6 +15141,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11298,6 +15156,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11309,6 +15168,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11320,6 +15180,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11331,6 +15192,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_pillar",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11349,6 +15211,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11367,6 +15230,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11382,6 +15246,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:rabbit_stew",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11397,6 +15262,23 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:rabbit_stew",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShapeless {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("rabbit_stew"),
+        ingredients: &[
+            RecipeIngredientTypes::Simple("minecraft:baked_potato"),
+            RecipeIngredientTypes::Simple("minecraft:cooked_rabbit"),
+            RecipeIngredientTypes::Simple("minecraft:bowl"),
+            RecipeIngredientTypes::Simple("minecraft:carrot"),
+            RecipeIngredientTypes::Simple("minecraft:shelf_mushroom"),
+        ],
+        result: RecipeResultStruct {
+            id: "minecraft:rabbit_stew",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11411,6 +15293,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:rail",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11429,6 +15312,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raiser_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11438,6 +15322,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_copper",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11449,6 +15334,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_copper_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11458,6 +15344,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_gold",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11469,6 +15356,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_gold_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11478,6 +15366,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_iron",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11489,6 +15378,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:raw_iron_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11503,6 +15393,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:recovery_compass",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11517,8 +15408,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:red_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:red_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -11531,6 +15431,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -11538,9 +15439,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:red_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:red_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11553,17 +15457,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:red_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:red_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11583,6 +15489,46 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:red_concrete"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:red_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:red_concrete"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:red_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:red_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:red_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11592,6 +15538,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11601,6 +15548,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11610,6 +15558,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11619,6 +15568,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11634,6 +15584,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11648,6 +15599,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11662,6 +15614,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11676,6 +15629,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11690,6 +15644,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11701,6 +15656,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11718,6 +15674,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11736,6 +15693,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11750,6 +15708,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -11757,9 +15716,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:red_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:red_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11774,6 +15736,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11788,6 +15751,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11802,6 +15766,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11816,6 +15781,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:red_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:red_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:red_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:red_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11825,6 +15815,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11836,6 +15827,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11850,6 +15842,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone_lamp",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11864,8 +15857,10 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone_torch",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::RepairItem),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Restone,
         group: None,
@@ -11882,6 +15877,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:repeater",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11893,6 +15889,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11904,6 +15901,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11915,6 +15913,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11926,6 +15925,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11937,6 +15937,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -11946,6 +15947,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_clump",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11963,6 +15965,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:respawn_anchor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11981,6 +15984,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:rib_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -11995,6 +15999,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:saddle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12006,6 +16011,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12020,6 +16026,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12038,6 +16045,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12049,6 +16057,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12063,6 +16072,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:scaffolding",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12083,6 +16093,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sea_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12101,6 +16112,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sentry_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12119,6 +16131,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:shaper_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12130,6 +16143,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:shears",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12147,8 +16161,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:shield",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::ShieldDecoration {
+        banner: RecipeIngredientTypes::Tagged("#minecraft:banners"),
+        target: RecipeIngredientTypes::Simple("minecraft:shield"),
+        result: RecipeResultStruct {
+            id: "minecraft:shield",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: None,
@@ -12164,6 +16188,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12185,6 +16210,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:silence_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12197,6 +16223,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:skull_banner_pattern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12206,6 +16233,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:slime_ball",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12217,6 +16245,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:slime_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12231,6 +16260,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smithing_table",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12245,6 +16275,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smoker",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12259,6 +16290,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_quartz_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12273,6 +16305,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_quartz_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12287,6 +16320,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_red_sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12301,6 +16335,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_red_sandstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12315,6 +16350,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_sandstone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12329,6 +16365,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_sandstone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12340,6 +16377,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_stone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12358,6 +16396,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:snout_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12369,6 +16408,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:snow",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12380,6 +16420,55 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:snow_block",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:snow_bricks"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:snow_brick_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:snow_bricks"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:snow_brick_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:snow_bricks"))],
+        pattern: &["###", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:snow_brick_wall",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: None,
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:snow_block"))],
+        pattern: &["##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:snow_bricks",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12398,6 +16487,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:soul_campfire",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12412,6 +16502,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:soul_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12433,6 +16524,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:soul_torch",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12450,6 +16542,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spectral_arrow",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12468,6 +16561,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spire_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12482,6 +16576,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12491,6 +16586,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12503,6 +16599,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_chest_boat",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12517,6 +16614,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12534,6 +16632,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12551,6 +16650,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12568,6 +16668,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12577,6 +16678,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12591,6 +16693,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12605,6 +16708,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12622,6 +16726,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12636,6 +16741,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12650,6 +16756,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12664,6 +16771,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12675,6 +16783,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:spruce_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12688,10 +16797,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             ),
             ('X', RecipeIngredientTypes::Simple("minecraft:copper_ingot")),
         ],
-        pattern: &[" # ", " X ", " X "],
+        pattern: &["#", "X", "X"],
         result: RecipeResultStruct {
             id: "minecraft:spyglass",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12703,6 +16813,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stick",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12714,6 +16825,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stick",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12728,6 +16840,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sticky_piston",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12745,6 +16858,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12756,6 +16870,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12767,6 +16882,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12778,6 +16894,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12789,6 +16906,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -12798,6 +16916,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12815,6 +16934,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12832,6 +16952,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12843,6 +16964,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12860,6 +16982,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12871,6 +16994,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12888,6 +17012,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12899,6 +17024,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12916,6 +17042,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12930,6 +17057,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stonecutter",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: None,
+        show_notification: true,
+        key: &[('X', RecipeIngredientTypes::Simple("minecraft:hay_block"))],
+        pattern: &["XXX"],
+        result: RecipeResultStruct {
+            id: "minecraft:straw_bed",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12944,6 +17084,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_acacia_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12958,6 +17099,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_birch_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12972,6 +17114,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_cherry_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -12986,6 +17129,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_crimson_hyphae",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13000,6 +17144,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_dark_oak_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13014,6 +17159,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_jungle_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13028,6 +17174,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_mangrove_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13042,6 +17189,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_oak_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13056,6 +17204,22 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_pale_oak_wood",
             count: 3u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("bark"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:stripped_poplar_log"),
+        )],
+        pattern: &["##", "##"],
+        result: RecipeResultStruct {
+            id: "minecraft:stripped_poplar_wood",
+            count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13070,6 +17234,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_spruce_wood",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13084,6 +17249,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:stripped_warped_hyphae",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13093,6 +17259,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sugar",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13102,6 +17269,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sugar",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13116,6 +17284,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13130,6 +17299,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13144,6 +17314,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13158,6 +17329,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13169,6 +17341,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13180,6 +17353,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13191,6 +17365,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13202,6 +17377,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13209,13 +17385,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:allium"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:fire_resistance"),
+                            duration: 60i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13223,13 +17410,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:azure_bluet"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:blindness"),
+                            duration: 220i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13237,13 +17435,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:blue_orchid"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:saturation"),
+                            duration: 7i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13251,13 +17460,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:closed_eyeblossom"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:nausea"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13265,13 +17485,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:cornflower"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:jump_boost"),
+                            duration: 100i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13279,13 +17510,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:dandelion"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:saturation"),
+                            duration: 7i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13293,13 +17535,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:golden_dandelion"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:saturation"),
+                            duration: 7i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13307,13 +17560,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:lily_of_the_valley"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:poison"),
+                            duration: 220i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13321,13 +17585,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:open_eyeblossom"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:blindness"),
+                            duration: 220i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13335,13 +17610,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:orange_tulip"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:weakness"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13349,13 +17635,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:oxeye_daisy"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:regeneration"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13363,13 +17660,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:pink_tulip"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:weakness"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13377,13 +17685,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:poppy"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:night_vision"),
+                            duration: 100i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13391,13 +17710,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:red_tulip"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:weakness"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13405,13 +17735,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:torchflower"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:night_vision"),
+                            duration: 100i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13419,13 +17760,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:white_tulip"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:weakness"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13433,13 +17785,24 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("suspicious_stew"),
         ingredients: &[
             RecipeIngredientTypes::Simple("minecraft:bowl"),
-            RecipeIngredientTypes::Simple("minecraft:brown_mushroom"),
-            RecipeIngredientTypes::Simple("minecraft:red_mushroom"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
+            RecipeIngredientTypes::Tagged("#minecraft:mushrooms"),
             RecipeIngredientTypes::Simple("minecraft:wither_rose"),
         ],
         result: RecipeResultStruct {
             id: "minecraft:suspicious_stew",
             count: 1u8,
+            components: &[(
+                crate::data_component::DataComponent::SuspiciousStewEffects,
+                &crate::data_component_impl::SuspiciousStewEffectsImpl {
+                    effects: std::borrow::Cow::Borrowed(&[
+                        crate::data_component_impl::SuspiciousStewEffect {
+                            effect: std::borrow::Cow::Borrowed("minecraft:wither"),
+                            duration: 140i32,
+                        },
+                    ]),
+                },
+            )],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13454,6 +17817,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:target",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13472,6 +17836,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tide_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13489,8 +17854,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tinted_glass",
             count: 2u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Imbue {
+        source: RecipeIngredientTypes::Simple("minecraft:lingering_potion"),
+        material: RecipeIngredientTypes::Simple("minecraft:arrow"),
+        result: RecipeResultStruct {
+            id: "minecraft:tipped_arrow",
+            count: 8u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Restone,
         group: None,
@@ -13506,6 +17881,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tnt",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13518,6 +17894,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tnt_minecart",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13535,6 +17912,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:torch",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13547,6 +17925,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:trapped_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13562,6 +17941,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tripwire_hook",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13573,6 +17953,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13584,6 +17965,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13595,6 +17977,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13609,6 +17992,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_bricks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13620,6 +18004,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13631,6 +18016,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13642,6 +18028,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_wall",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13653,6 +18040,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:turtle_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13671,6 +18059,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:vex_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13692,6 +18081,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:ward_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13701,6 +18091,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_button",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13715,6 +18106,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_door",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13732,6 +18124,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_fence",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13749,6 +18142,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_fence_gate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13766,6 +18160,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_fungus_on_a_stick",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13783,6 +18178,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_hanging_sign",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13794,6 +18190,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_hyphae",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13803,6 +18200,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_planks",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13817,6 +18215,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_pressure_plate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13831,6 +18230,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_shelf",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13848,6 +18248,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_sign",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13862,6 +18263,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13876,6 +18278,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13890,6 +18293,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:warped_trapdoor",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13900,10 +18304,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             'M',
             RecipeIngredientTypes::Simple("minecraft:waxed_cut_copper_slab"),
         )],
-        pattern: &[" M ", " M "],
+        pattern: &["M", "M"],
         result: RecipeResultStruct {
             id: "minecraft:waxed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13916,6 +18321,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13928,6 +18334,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_bars",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13940,6 +18347,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_block",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -13958,6 +18366,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13970,6 +18379,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_bulb",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13982,6 +18392,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -13994,6 +18405,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14006,6 +18418,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_door",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14018,6 +18431,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_golem_statue",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14032,6 +18446,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14044,6 +18459,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_grate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14056,6 +18472,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14068,6 +18485,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14082,6 +18500,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14094,6 +18513,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14108,6 +18528,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14120,6 +18541,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_slab",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14134,6 +18556,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14146,6 +18569,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14156,10 +18580,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             'M',
             RecipeIngredientTypes::Simple("minecraft:waxed_exposed_cut_copper_slab"),
         )],
-        pattern: &[" M ", " M "],
+        pattern: &["M", "M"],
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14172,6 +18597,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14184,6 +18610,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_bars",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14202,6 +18629,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14214,6 +18642,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_bulb",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14226,6 +18655,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14238,6 +18668,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14250,6 +18681,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_door",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14262,6 +18694,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14274,6 +18707,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_golem_statue",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14288,6 +18722,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14300,6 +18735,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_grate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14312,6 +18748,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14324,6 +18761,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14338,6 +18776,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14350,6 +18789,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14364,6 +18804,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14376,6 +18817,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_slab",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14390,6 +18832,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14402,6 +18845,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14414,6 +18858,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_lightning_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14426,6 +18871,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_lightning_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14436,10 +18882,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             'M',
             RecipeIngredientTypes::Simple("minecraft:waxed_oxidized_cut_copper_slab"),
         )],
-        pattern: &[" M ", " M "],
+        pattern: &["M", "M"],
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14452,6 +18899,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14464,6 +18912,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_bars",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14482,6 +18931,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14494,6 +18944,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_bulb",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14506,6 +18957,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14518,6 +18970,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14530,6 +18983,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_door",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14542,6 +18996,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14554,6 +19009,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_golem_statue",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14568,6 +19024,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14580,6 +19037,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_grate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14592,6 +19050,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14604,6 +19063,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14618,6 +19078,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14630,6 +19091,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14644,6 +19106,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14656,6 +19119,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_slab",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14670,6 +19134,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14682,6 +19147,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14694,6 +19160,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_lightning_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14704,10 +19171,11 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             'M',
             RecipeIngredientTypes::Simple("minecraft:waxed_weathered_cut_copper_slab"),
         )],
-        pattern: &[" M ", " M "],
+        pattern: &["M", "M"],
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14720,6 +19188,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14732,6 +19201,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_bars",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14750,6 +19220,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14762,6 +19233,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_bulb",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14774,6 +19246,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_chain",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14786,6 +19259,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_chest",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14798,6 +19272,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_door",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14810,6 +19285,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14822,6 +19298,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_golem_statue",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14836,6 +19313,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14848,6 +19326,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_grate",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14860,6 +19339,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_lantern",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14872,6 +19352,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_trapdoor",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14886,6 +19367,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14898,6 +19380,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14912,6 +19395,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14924,6 +19408,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_slab",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14938,6 +19423,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14950,6 +19436,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -14962,6 +19449,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_lightning_rod",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14980,6 +19468,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wayfinder_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -14994,6 +19483,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15012,6 +19502,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_copper_bulb",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15026,6 +19517,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15040,6 +19532,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15054,6 +19547,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_slab",
             count: 6u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15068,6 +19562,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15077,6 +19572,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wheat",
             count: 9u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15091,8 +19587,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:white_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:white_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -15105,6 +19610,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -15112,9 +19618,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:white_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:white_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15127,17 +19636,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:white_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:white_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15157,6 +19668,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:white_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:white_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:white_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:white_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:white_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:white_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15166,6 +19723,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15177,6 +19735,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15192,6 +19751,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -15199,9 +19759,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:white_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:white_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15216,6 +19779,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15230,6 +19794,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15244,6 +19809,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15258,6 +19824,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_terracotta",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15269,6 +19836,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_wool",
             count: 1u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:white_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:white_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:white_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:white_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15290,6 +19882,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wild_armor_trim_smithing_template",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15299,6 +19892,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wind_charge",
             count: 4u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15313,8 +19907,18 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wolf_armor",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::Dye {
+        target: RecipeIngredientTypes::Simple("minecraft:wolf_armor"),
+        dye: RecipeIngredientTypes::Tagged("#minecraft:dyes"),
+        result: RecipeResultStruct {
+            id: "minecraft:wolf_armor",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Equipment,
         group: None,
@@ -15330,6 +19934,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_axe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15347,6 +19952,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15364,6 +19970,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15381,6 +19988,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15398,6 +20006,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_spear",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15415,6 +20024,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:wooden_sword",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15428,6 +20038,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:writable_book",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15442,8 +20053,17 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_banner",
             count: 1u8,
+            components: &[],
         },
     },
+    CraftingRecipeTypes::CraftingSpecial(SpecialCraftingRecipe::BannerDuplicate {
+        banner: RecipeIngredientTypes::Simple("minecraft:yellow_banner"),
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_banner",
+            count: 1u8,
+            components: &[],
+        },
+    }),
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
         group: Some("bed"),
@@ -15456,6 +20076,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_bed",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -15463,9 +20084,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("bundle_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:bundles"),
         material: RecipeIngredientTypes::Simple("minecraft:yellow_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:yellow_bundle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15478,17 +20102,19 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_candle",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
         category: RecipeCategoryTypes::Misc,
-        group: Some("carpet"),
+        group: Some("woolen_carpet"),
         show_notification: true,
         key: &[('#', RecipeIngredientTypes::Simple("minecraft:yellow_wool"))],
         pattern: &["##"],
         result: RecipeResultStruct {
             id: "minecraft:yellow_carpet",
             count: 3u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15508,6 +20134,52 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_concrete_powder",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_slab"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:yellow_concrete"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_concrete_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("concrete_stairs"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:yellow_concrete"),
+        )],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_concrete_stairs",
+            count: 4u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Misc,
+        group: Some("cushion"),
+        show_notification: true,
+        key: &[(
+            '#',
+            RecipeIngredientTypes::Simple("minecraft:yellow_wool_slab"),
+        )],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_cushion",
+            count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15517,6 +20189,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15526,6 +20199,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15535,6 +20209,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_dye",
             count: 2u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShapeless {
@@ -15544,6 +20219,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_dye",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15559,6 +20235,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_harness",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingTransmute {
@@ -15566,9 +20243,12 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         group: Some("shulker_box_dye"),
         input: RecipeIngredientTypes::Tagged("#minecraft:shulker_boxes"),
         material: RecipeIngredientTypes::Simple("minecraft:yellow_dye"),
+        material_count: (1u8, 1u8),
+        add_material_count_to_result: false,
         result: RecipeResultStruct {
             id: "minecraft:yellow_shulker_box",
             count: 1u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15583,6 +20263,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_stained_glass",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15597,6 +20278,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_stained_glass_pane",
             count: 16u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15611,6 +20293,7 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_stained_glass_pane",
             count: 8u8,
+            components: &[],
         },
     },
     CraftingRecipeTypes::CraftingShaped {
@@ -15625,6 +20308,31 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_terracotta",
             count: 8u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_slab"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:yellow_wool"))],
+        pattern: &["###"],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_wool_slab",
+            count: 6u8,
+            components: &[],
+        },
+    },
+    CraftingRecipeTypes::CraftingShaped {
+        category: RecipeCategoryTypes::Building,
+        group: Some("woolen_stairs"),
+        show_notification: true,
+        key: &[('#', RecipeIngredientTypes::Simple("minecraft:yellow_wool"))],
+        pattern: &["#  ", "## ", "###"],
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_wool_stairs",
+            count: 4u8,
+            components: &[],
         },
     },
 ];
@@ -15639,6 +20347,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:baked_potato",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15651,6 +20360,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:baked_potato",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15658,11 +20368,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:potato"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:baked_potato",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15675,6 +20386,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:black_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15687,6 +20399,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:blue_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15699,6 +20412,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15711,6 +20425,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:brown_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15723,6 +20438,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:charcoal",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -15730,11 +20446,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("coal"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:coal_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:coal",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -15742,11 +20459,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("coal"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_coal_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:coal",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15759,6 +20477,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:coal",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15771,6 +20490,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:coal",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15783,6 +20503,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_beef",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15795,6 +20516,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_beef",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15802,11 +20524,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:beef"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_beef",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15819,6 +20542,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_chicken",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15831,6 +20555,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_chicken",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15838,11 +20563,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:chicken"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_chicken",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15855,6 +20581,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_cod",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15867,6 +20594,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_cod",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15874,11 +20602,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:cod"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_cod",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15891,6 +20620,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_mutton",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15903,6 +20633,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_mutton",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15910,11 +20641,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:mutton"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_mutton",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15927,6 +20659,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_porkchop",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15939,6 +20672,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_porkchop",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15946,11 +20680,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:porkchop"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_porkchop",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15963,6 +20698,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_rabbit",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -15975,6 +20711,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_rabbit",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -15982,11 +20719,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:rabbit"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_rabbit",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -15999,6 +20737,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_salmon",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -16011,6 +20750,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cooked_salmon",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -16018,11 +20758,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:salmon"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.35f32,
         result: RecipeResultStruct {
             id: "minecraft:cooked_salmon",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16030,11 +20771,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("copper_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:copper_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16042,11 +20784,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("copper_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_copper_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16054,11 +20797,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("copper_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:raw_copper"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16071,6 +20815,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16083,6 +20828,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16095,6 +20841,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16115,11 +20862,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
             "minecraft:copper_horse_armor",
             "minecraft:copper_nautilus_armor",
         ]),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:copper_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16145,6 +20893,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16157,6 +20906,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cracked_deepslate_bricks",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16169,6 +20919,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cracked_deepslate_tiles",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16181,6 +20932,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cracked_nether_bricks",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16193,6 +20945,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cracked_polished_blackstone_bricks",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16205,6 +20958,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cracked_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16217,6 +20971,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:cyan_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16229,6 +20984,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16236,11 +20992,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("diamond"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_diamond_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:diamond",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16248,11 +21005,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("diamond"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:diamond_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:diamond",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16265,6 +21023,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16277,6 +21036,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:diamond",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::CampfireCooking(CookingRecipe {
@@ -16289,6 +21049,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:dried_kelp",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16301,6 +21062,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:dried_kelp",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smoking(CookingRecipe {
@@ -16308,11 +21070,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Food,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:kelp"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:dried_kelp",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16320,11 +21083,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("emerald"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_emerald_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:emerald",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16332,11 +21096,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("emerald"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:emerald_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:emerald",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16349,6 +21114,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:emerald",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16361,6 +21127,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:emerald",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16373,6 +21140,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:glass",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16380,11 +21148,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("gold_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_gold_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16392,11 +21161,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("gold_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:gold_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16404,11 +21174,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("gold_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:nether_gold_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16416,11 +21187,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("gold_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:raw_gold"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 1f32,
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16433,6 +21205,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16445,6 +21218,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16457,6 +21231,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16469,6 +21244,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16489,11 +21265,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
             "minecraft:golden_horse_armor",
             "minecraft:golden_nautilus_armor",
         ]),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:gold_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16519,6 +21296,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gold_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16531,6 +21309,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:gray_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16543,6 +21322,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_dye",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16555,6 +21335,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:green_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16562,11 +21343,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("iron_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_iron_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16574,11 +21356,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("iron_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:iron_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16586,11 +21369,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("iron_ingot"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:raw_iron"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16603,6 +21387,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16615,6 +21400,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16627,6 +21413,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_ingot",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16651,11 +21438,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
             "minecraft:chainmail_leggings",
             "minecraft:chainmail_boots",
         ]),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.1f32,
         result: RecipeResultStruct {
             id: "minecraft:iron_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16685,6 +21473,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:iron_nugget",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16692,11 +21481,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("lapis_lazuli"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_lapis_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.2f32,
         result: RecipeResultStruct {
             id: "minecraft:lapis_lazuli",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16704,11 +21494,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: Some("lapis_lazuli"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:lapis_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.2f32,
         result: RecipeResultStruct {
             id: "minecraft:lapis_lazuli",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16721,6 +21512,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:lapis_lazuli",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16733,6 +21525,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:lapis_lazuli",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16745,6 +21538,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:leaf_litter",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16757,6 +21551,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_blue_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16769,6 +21564,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:light_gray_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16781,6 +21577,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_dye",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16793,6 +21590,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:lime_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16805,6 +21603,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:magenta_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16817,6 +21616,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16829,6 +21629,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_scrap",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16836,11 +21637,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:ancient_debris"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 2f32,
         result: RecipeResultStruct {
             id: "minecraft:netherite_scrap",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16853,6 +21655,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:orange_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16865,6 +21668,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:pink_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16877,6 +21681,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:popped_chorus_fruit",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16889,6 +21694,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:purple_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16901,6 +21707,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16908,11 +21715,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Misc,
         group: None,
         ingredient: RecipeIngredientTypes::Simple("minecraft:nether_quartz_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.2f32,
         result: RecipeResultStruct {
             id: "minecraft:quartz",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16925,6 +21733,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16932,11 +21741,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Blocks,
         group: Some("redstone"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:deepslate_redstone_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:redstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Blasting(CookingRecipe {
@@ -16944,11 +21754,12 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         category: RecipeCategoryTypes::Blocks,
         group: Some("redstone"),
         ingredient: RecipeIngredientTypes::Simple("minecraft:redstone_ore"),
-        cookingtime: 100i32,
+        cookingtime: 200i32,
         experience: 0.7f32,
         result: RecipeResultStruct {
             id: "minecraft:redstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16961,6 +21772,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16973,6 +21785,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:redstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16985,6 +21798,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -16997,6 +21811,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_basalt",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17009,6 +21824,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_quartz",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17021,6 +21837,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_red_sandstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17033,6 +21850,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_sandstone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17045,6 +21863,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_stone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17057,6 +21876,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:sponge",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17069,6 +21889,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17081,6 +21902,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17093,6 +21915,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:white_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
     CookingRecipeType::Smelting(CookingRecipe {
@@ -17105,6 +21928,7 @@ pub static RECIPES_COOKING: &[CookingRecipeType] = &[
         result: RecipeResultStruct {
             id: "minecraft:yellow_glazed_terracotta",
             count: 1u8,
+            components: &[],
         },
     }),
 ];
@@ -17115,6 +21939,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17123,6 +21948,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17131,6 +21957,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:andesite_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:black_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:black_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:black_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:black_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17139,6 +21984,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17147,6 +21993,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17155,6 +22002,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:blackstone_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:blue_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:blue_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:blue_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:blue_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17163,6 +22029,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17171,6 +22038,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17179,6 +22047,61 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:brick_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:brown_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:brown_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:brown_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:brown_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_pillar",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:calcite_wall",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17187,6 +22110,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_cinnabar",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17195,6 +22119,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17203,6 +22128,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17211,6 +22137,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17219,6 +22146,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17227,6 +22155,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_nether_bricks",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:chiseled_packed_ice",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice"),
+        result: RecipeResultStruct {
+            id: "minecraft:chiseled_packed_ice",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17235,6 +22182,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_polished_blackstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17243,6 +22191,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_polished_blackstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17251,6 +22200,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_quartz_block",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17259,6 +22209,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_red_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17267,6 +22218,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_resin_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17275,6 +22227,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17283,6 +22236,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17291,6 +22245,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17299,6 +22254,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_sulfur",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17307,6 +22263,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17315,6 +22272,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17323,6 +22281,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17331,6 +22290,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:chiseled_tuff",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17339,6 +22299,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17347,6 +22308,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17355,6 +22317,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17363,6 +22326,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17371,6 +22335,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17379,6 +22344,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17387,6 +22353,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17395,6 +22362,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17403,6 +22371,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17411,6 +22380,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17419,6 +22389,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17427,6 +22398,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17435,6 +22407,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17443,6 +22416,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cinnabar_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17451,6 +22425,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17459,6 +22434,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17467,6 +22443,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17475,6 +22452,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17483,6 +22461,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17491,6 +22470,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17499,6 +22479,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobbled_deepslate_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17507,6 +22488,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17515,6 +22497,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17523,6 +22506,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17531,6 +22515,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17539,6 +22524,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17547,6 +22533,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17555,6 +22542,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cobblestone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17563,6 +22551,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17571,6 +22560,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17579,6 +22569,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17587,6 +22578,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17595,6 +22587,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17603,6 +22596,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17611,6 +22605,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_red_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17619,6 +22614,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_red_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17627,6 +22623,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_red_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17635,6 +22632,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_sandstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17643,6 +22641,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17651,6 +22650,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:cut_sandstone_slab",
             count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:cyan_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:cyan_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:cyan_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17659,6 +22677,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_prismarine_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17667,6 +22686,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:dark_prismarine_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17675,6 +22695,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17683,6 +22704,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17691,6 +22713,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17699,6 +22722,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17707,6 +22731,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17715,6 +22740,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17723,6 +22749,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17731,6 +22758,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17739,6 +22767,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17747,6 +22776,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17755,6 +22785,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17763,6 +22794,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17771,6 +22803,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17779,6 +22812,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17787,6 +22821,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17795,6 +22830,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17803,6 +22839,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17811,6 +22848,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17819,6 +22857,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17827,6 +22866,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17835,6 +22875,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17843,6 +22884,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17851,6 +22893,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17859,6 +22902,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17867,6 +22911,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17875,6 +22920,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17883,6 +22929,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17891,6 +22938,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17899,6 +22947,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17907,6 +22956,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tile_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17915,6 +22965,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tiles",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17923,6 +22974,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tiles",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17931,6 +22983,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tiles",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17939,6 +22992,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:deepslate_tiles",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17947,6 +23001,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17955,6 +23010,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17963,6 +23019,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:diorite_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17971,6 +23028,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17979,6 +23037,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17987,6 +23046,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -17995,6 +23055,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18003,6 +23064,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18011,6 +23073,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18019,6 +23082,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:end_stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18027,6 +23091,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18035,6 +23100,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18043,6 +23109,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18051,6 +23118,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18059,6 +23127,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18067,6 +23136,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18075,6 +23145,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18083,6 +23154,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:exposed_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18091,6 +23163,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18099,6 +23172,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18107,6 +23181,115 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:granite_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:gray_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:gray_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:gray_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:gray_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:green_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:green_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:green_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:green_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:light_blue_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:light_blue_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_blue_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:light_gray_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:light_gray_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:light_gray_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:lime_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:lime_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:lime_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:lime_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:magenta_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:magenta_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:magenta_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18115,6 +23298,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18123,6 +23307,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18131,6 +23316,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_cobblestone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18139,6 +23325,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18147,6 +23334,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18155,6 +23343,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mossy_stone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18163,6 +23352,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18171,6 +23361,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18179,6 +23370,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:mud_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18187,6 +23379,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18195,6 +23388,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18203,6 +23397,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:nether_brick_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:orange_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:orange_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:orange_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:orange_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18211,6 +23424,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18219,6 +23433,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18227,6 +23442,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18235,6 +23451,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18243,6 +23460,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18251,6 +23469,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18259,6 +23478,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18267,6 +23487,88 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:oxidized_cut_copper_stairs",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_brick_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:packed_ice"),
+        result: RecipeResultStruct {
+            id: "minecraft:packed_ice_bricks",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:pink_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:pink_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:pink_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:pink_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18275,6 +23577,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18283,6 +23586,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18291,6 +23595,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18299,6 +23604,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18307,6 +23613,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_andesite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18315,6 +23622,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_basalt",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18323,6 +23631,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18331,6 +23640,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18339,6 +23649,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18347,6 +23658,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18355,6 +23667,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18363,6 +23676,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18371,6 +23685,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18379,6 +23694,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18387,6 +23703,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18395,6 +23712,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18403,6 +23721,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18411,6 +23730,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18419,6 +23739,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18427,6 +23748,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18435,6 +23757,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18443,6 +23766,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18451,6 +23775,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18459,6 +23784,169 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_blackstone_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite_bricks"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_brick_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_bricks",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_bricks",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_wall",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:polished_calcite"),
+        result: RecipeResultStruct {
+            id: "minecraft:polished_calcite_wall",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18467,6 +23955,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18475,6 +23964,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18483,6 +23973,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18491,6 +23982,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18499,6 +23991,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18507,6 +24000,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18515,6 +24009,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_cinnabar_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18523,6 +24018,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18531,6 +24027,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18539,6 +24036,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18547,6 +24045,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18555,6 +24054,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18563,6 +24063,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18571,6 +24072,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18579,6 +24081,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18587,6 +24090,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18595,6 +24099,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18603,6 +24108,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_deepslate_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18611,6 +24117,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18619,6 +24126,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18627,6 +24135,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18635,6 +24144,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18643,6 +24153,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_diorite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18651,6 +24162,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18659,6 +24171,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18667,6 +24180,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18675,6 +24189,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18683,6 +24198,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_granite_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18691,6 +24207,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18699,6 +24216,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18707,6 +24225,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18715,6 +24234,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18723,6 +24243,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18731,6 +24252,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18739,6 +24261,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_sulfur_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18747,6 +24270,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18755,6 +24279,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18763,6 +24288,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18771,6 +24297,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18779,6 +24306,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18787,6 +24315,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18795,6 +24324,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:polished_tuff_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18803,6 +24333,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18811,6 +24342,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18819,6 +24351,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18827,6 +24360,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18835,6 +24369,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:prismarine_wall",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:purple_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:purple_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:purple_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:purple_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18843,6 +24396,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_pillar",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18851,6 +24405,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18859,6 +24414,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:purpur_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18867,6 +24423,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18875,6 +24432,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_pillar",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18883,6 +24441,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18891,6 +24450,25 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:quartz_stairs",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:red_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:red_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:red_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:red_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18899,6 +24477,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18907,6 +24486,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18915,6 +24495,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_nether_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18923,6 +24504,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18931,6 +24513,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18939,6 +24522,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:red_sandstone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18947,6 +24531,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18955,6 +24540,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18963,6 +24549,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:resin_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18971,6 +24558,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18979,6 +24567,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18987,6 +24576,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sandstone_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -18995,6 +24585,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_quartz_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19003,6 +24594,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_quartz_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19011,6 +24603,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_red_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19019,6 +24612,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_red_sandstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19027,6 +24621,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_sandstone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19035,6 +24630,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_sandstone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19043,6 +24639,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:smooth_stone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19051,6 +24648,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19059,6 +24657,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19067,6 +24666,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19075,6 +24675,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19083,6 +24684,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19091,6 +24693,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19099,6 +24702,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19107,6 +24711,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19115,6 +24720,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:stone_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19123,6 +24729,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19131,6 +24738,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19139,6 +24747,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19147,6 +24756,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19155,6 +24765,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19163,6 +24774,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19171,6 +24783,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19179,6 +24792,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19187,6 +24801,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19195,6 +24810,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19203,6 +24819,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19211,6 +24828,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19219,6 +24837,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19227,6 +24846,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:sulfur_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19235,6 +24855,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19243,6 +24864,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19251,6 +24873,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19259,6 +24882,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19267,6 +24891,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19275,6 +24900,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19283,6 +24909,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19291,6 +24918,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19299,6 +24927,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_brick_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19307,6 +24936,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19315,6 +24945,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_bricks",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19323,6 +24954,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19331,6 +24963,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19339,6 +24972,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:tuff_wall",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19347,6 +24981,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19355,6 +24990,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19363,6 +24999,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19371,6 +25008,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19379,6 +25017,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19387,6 +25026,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19395,6 +25035,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19403,6 +25044,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19411,6 +25053,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19419,6 +25062,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19427,6 +25071,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19435,6 +25080,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19443,6 +25089,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19451,6 +25098,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19459,6 +25107,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19467,6 +25116,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_exposed_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19475,6 +25125,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19483,6 +25134,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19491,6 +25143,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19499,6 +25152,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19507,6 +25161,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19515,6 +25170,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19523,6 +25179,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19531,6 +25188,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_oxidized_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19539,6 +25197,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19547,6 +25206,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19555,6 +25215,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19563,6 +25224,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19571,6 +25233,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19579,6 +25242,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19587,6 +25251,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19595,6 +25260,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:waxed_weathered_cut_copper_stairs",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19603,6 +25269,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_chiseled_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19611,6 +25278,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_chiseled_copper",
             count: 1u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19619,6 +25287,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_copper_grate",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19627,6 +25296,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19635,6 +25305,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_slab",
             count: 8u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19643,6 +25314,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_slab",
             count: 2u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19651,6 +25323,7 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_stairs",
             count: 4u8,
+            components: &[],
         },
     },
     StonecutterRecipe {
@@ -19659,6 +25332,43 @@ pub static RECIPES_STONECUTTING: &[StonecutterRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:weathered_cut_copper_stairs",
             count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:white_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:white_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:white_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:white_concrete_stairs",
+            count: 1u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:yellow_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_concrete_slab",
+            count: 2u8,
+            components: &[],
+        },
+    },
+    StonecutterRecipe {
+        group: None,
+        ingredient: RecipeIngredientTypes::Simple("minecraft:yellow_concrete"),
+        result: RecipeResultStruct {
+            id: "minecraft:yellow_concrete_stairs",
+            count: 1u8,
+            components: &[],
         },
     },
 ];
@@ -19780,6 +25490,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_axe",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19789,6 +25500,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_boots",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19798,6 +25510,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_chestplate",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19807,6 +25520,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_helmet",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19816,6 +25530,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_hoe",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19825,6 +25540,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_horse_armor",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19834,6 +25550,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_leggings",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19843,6 +25560,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_nautilus_armor",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19852,6 +25570,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_pickaxe",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19861,6 +25580,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_shovel",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19870,6 +25590,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_spear",
             count: 1u8,
+            components: &[],
         },
     },
     SmithingTransformRecipe {
@@ -19879,6 +25600,7 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
         result: RecipeResultStruct {
             id: "minecraft:netherite_sword",
             count: 1u8,
+            components: &[],
         },
     },
 ];

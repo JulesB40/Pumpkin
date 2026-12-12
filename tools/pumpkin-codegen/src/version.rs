@@ -73,8 +73,14 @@ pub enum JavaMinecraftVersion {
     V_1_21_7,
     V_1_21_9,
     V_1_21_11,
+    /// 26.1: Tiny Takeover
     V_26_1,
+    /// 26.2: Chaos Cubed
     V_26_2,
+    /// 26.3: Wilderness Bound
+    V_26_3,
+    /// 26.4
+    V_26_4,
 }
 
 impl JavaMinecraftVersion {
@@ -135,6 +141,8 @@ impl JavaMinecraftVersion {
             Self::V_1_21_11 => format_ident!("v1_21_11"),
             Self::V_26_1 => format_ident!("v26_1"),
             Self::V_26_2 => format_ident!("v26_2"),
+            Self::V_26_3 => format_ident!("v26_3"),
+            Self::V_26_4 => format_ident!("v26_4"),
         }
     }
 }
@@ -194,6 +202,8 @@ impl ToTokens for JavaMinecraftVersion {
             Self::V_1_21_11 => quote! { pumpkin_util::version::JavaMinecraftVersion::V_1_21_11 },
             Self::V_26_1 => quote! { pumpkin_util::version::JavaMinecraftVersion::V_26_1 },
             Self::V_26_2 => quote! { pumpkin_util::version::JavaMinecraftVersion::V_26_2 },
+            Self::V_26_3 => quote! { pumpkin_util::version::JavaMinecraftVersion::V_26_3 },
+            Self::V_26_4 => quote! { pumpkin_util::version::JavaMinecraftVersion::V_26_4 },
         });
     }
 }
