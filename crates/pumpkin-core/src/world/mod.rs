@@ -9260,6 +9260,65 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn secure_chat_indexes_sender_history_using_the_viewers_cache()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::entity::ai::test_support;
+        use pumpkin_data::{dimension::Dimension, packet::clientbound::play};
+        use pumpkin_protocol::{
+            java::{packet_decoder::TCPNetworkDecoder, server::play::SChatMessage},
+            ser::{NetworkReadExt, NetworkReadSliceExt},
+        };
+        use pumpkin_util::text::TextComponent;
+
+        let folder = tempfile::tempdir()?;
+        let server = test_support::server(&folder).await?;
+        let overworld = server.get_world_from_dimension(&Dimension::OVERWORLD);
+        let nether = server.create_world("nether".into(), Dimension::THE_NETHER);
+        let (sender, _peer) = test_support::java_sound_recipient(&server, &nether, "Sender")?;
+        let (viewer, peer) = test_support::java_sound_recipient(&server, &overworld, "Viewer")?;
+
+        // Only the first signature in the sender's history is known to the viewer.
+        for (player, signature) in [(&sender, 1), (&sender, 2), (&viewer, 1)] {
+            player
+                .signature_cache
+                .lock()
+                .unwrap()
+                .add_seen_signature(&[signature; 256]);
+        }
+        let message = SChatMessage {
+            message: "Hello",
+            timestamp: 0,
+            salt: 0,
+            signature: Some(&[3; 256]),
+            message_count: 0.into(),
+            acknowledged: &[0; 3],
+            checksum: 0,
+        };
+        server.broadcast_secure_player_chat(&sender, &message, &TextComponent::text("Hello"));
+
+        let mut decoder = TCPNetworkDecoder::new(tokio::io::BufReader::new(peer));
+        let packet =
+            tokio::time::timeout(std::time::Duration::from_secs(5), decoder.get_raw_packet())
+                .await??;
+        assert_eq!(packet.id, play::PLAYER_CHAT.0);
+        let mut data = packet.payload.as_ref();
+        assert_eq!(data.get_var_int()?.0, 0);
+        assert_eq!(data.get_uuid()?, sender.gameprofile.id);
+        assert_eq!(data.get_var_int()?.0, 0);
+        assert!(data.get_bool()?);
+        assert_eq!(data.read_slice_borrowed(256)?, &[3; 256]);
+        assert_eq!(data.get_str_borrowed()?, message.message);
+        assert_eq!(data.get_i64_be()?, message.timestamp);
+        assert_eq!(data.get_i64_be()?, message.salt);
+        assert_eq!(data.get_var_int()?.0, 2);
+        assert_eq!(data.get_var_int()?.0, 1);
+        assert_eq!(data.get_var_int()?.0, 0);
+        assert_eq!(data.read_slice_borrowed(256)?, &[2; 256]);
+        server.shutdown().await;
+        Ok(())
+    }
+
     fn force_test_chunk(world: &super::World) {
         let chunk = Vector2::new(0, 0);
         world.level.loaded_chunks.insert(

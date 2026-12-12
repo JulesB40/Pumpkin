@@ -9236,35 +9236,6 @@ impl AsRef<[Box<[u8]>]> for LastSeen {
     }
 }
 
-impl LastSeen {
-    /// The sender's `last_seen` signatures are sent as ID's if the recipient has them in their cache.
-    /// Otherwise, the full signature is sent. (ID:0 indicates full signature is being sent)
-    pub fn indexed_for(&self, recipient: &Arc<Player>) -> Box<[PreviousMessage]> {
-        let mut indexed = Vec::new();
-        let cache = recipient
-            .signature_cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for signature in &self.0 {
-            let index = cache.full_cache.iter().position(|s| s == signature);
-            if let Some(index) = index {
-                indexed.push(PreviousMessage {
-                    // Send ID reference to recipient's cache (index + 1 because 0 is reserved for full signature)
-                    id: VarInt(1 + index as i32),
-                    signature: None,
-                });
-            } else {
-                indexed.push(PreviousMessage {
-                    // Send ID as 0 for full signature
-                    id: VarInt(0),
-                    signature: Some(signature.clone()),
-                });
-            }
-        }
-        indexed.into_boxed_slice()
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LastSeenTrackedEntry {
     pub signature: Box<[u8]>,
@@ -9396,6 +9367,26 @@ impl Default for MessageCache {
 }
 
 impl MessageCache {
+    /// Cache references start at one. Zero means the full signature follows.
+    pub(crate) fn pack_signatures(&self, signatures: &[Box<[u8]>]) -> Box<[PreviousMessage]> {
+        signatures
+            .iter()
+            .map(|signature| {
+                let index = self.full_cache.iter().position(|s| s == signature);
+                index.map_or_else(
+                    || PreviousMessage {
+                        id: VarInt(0),
+                        signature: Some(signature.clone()),
+                    },
+                    |index| PreviousMessage {
+                        id: VarInt(1 + index as i32),
+                        signature: None,
+                    },
+                )
+            })
+            .collect()
+    }
+
     /// Not used for caching seen messages. Only for non-indexed signatures from senders.
     pub fn cache_signatures(&mut self, signatures: &[Box<[u8]>]) {
         for sig in signatures.iter().rev() {
