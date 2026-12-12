@@ -1,10 +1,13 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pumpkin_protocol::bedrock::server::text::SText;
 use pumpkin_protocol::codec::bit_set::BitSet;
 use pumpkin_protocol::codec::var_int::VarInt;
-use pumpkin_protocol::java::client::play::{CDisguisedChatMessage, CPlayerChatMessage, FilterType};
+use pumpkin_protocol::java::client::play::{
+    CDisguisedChatMessage, CPlayerChatMessage, FilterType, PreviousMessage,
+};
 use pumpkin_util::text::TextComponent;
 use uuid::Uuid;
 
@@ -352,79 +355,208 @@ impl OutgoingChatMessage {
                 player.try_enqueue_packet_editioned(&je_packet, &be_packet);
             }
             Self::Player { message } => {
-                let filtered_message = message.filter_by_bool(filtered);
-                if !filtered_message.is_fully_filtered() {
-                    let messages_sent = VarInt(filtered_message.link.index);
-                    let messages_received: i32 = player
-                        .chat_session
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .messages_received;
-
-                    let sender_last_seen = player
-                        .signature_cache
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .pack_signatures(&filtered_message.signed_body.last_seen);
-
-                    let je_packet = CPlayerChatMessage::new(
-                        VarInt(messages_received),
-                        filtered_message.sender(),
-                        messages_sent,
-                        filtered_message.signature.clone(),
-                        filtered_message.signed_content().into(),
-                        filtered_message.timestamp(),
-                        filtered_message.salt(),
-                        sender_last_seen,
-                        filtered_message.unsigned_content.clone(),
-                        filtered_message.filter_mask.to_filter_type(),
+                let message = message.filter_by_bool(filtered);
+                if !message.is_fully_filtered() {
+                    PendingChat {
+                        message,
                         chat_type,
-                        sender_name.clone(),
-                        target_name.cloned(),
-                    );
-                    let be_packet = SText::new(
-                        filtered_message.decorated_content().get_text(),
-                        sender_name.clone().get_text(),
-                    );
-
-                    player.try_enqueue_packet_editioned(&je_packet, &be_packet);
-
-                    if let Some(signature) = &filtered_message.signature {
-                        let mut cache = player
-                            .signature_cache
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        cache.add_seen_signature(signature);
-                        cache.last_seen_validator.add_pending(signature);
-                        let tracked_count = cache.last_seen_validator.tracked_messages_count();
-                        drop(cache);
-
-                        if tracked_count > 4096 {
-                            player.kick(
-                                crate::net::DisconnectReason::Kicked,
-                                &TextComponent::translate_cross(
-                                    pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_TOO_MANY_PENDING_CHATS,
-                                    pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_TOO_MANY_PENDING_CHATS,
-                                    [],
-                                ),
-                            );
-                        }
+                        sender_name: sender_name.clone(),
+                        target_name: target_name.cloned(),
                     }
-
-                    if player.gameprofile.id != filtered_message.sender() {
-                        player
-                            .signature_cache
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .cache_signatures(&filtered_message.signed_body.last_seen);
-                    }
-                    player
-                        .chat_session
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .messages_received += 1;
+                    .send(player);
                 }
             }
         }
+    }
+}
+
+pub(crate) struct PendingChat {
+    message: PlayerChatMessage,
+    chat_type: VarInt,
+    sender_name: TextComponent,
+    target_name: Option<TextComponent>,
+}
+
+impl PendingChat {
+    fn send(mut self, player: &Arc<Player>) {
+        let lock_cache = || {
+            player
+                .signature_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let mut cache = lock_cache();
+        // Packet hooks can send more chat. Only the first caller drains this viewer's queue,
+        // and it releases the cache lock before invoking any plugin.
+        if let Some(queue) = &mut cache.pending_chat {
+            queue.push_back(self);
+            return;
+        }
+        cache.pending_chat = Some(VecDeque::new());
+
+        loop {
+            let index = cache.next_chat_index;
+            let history = &self.message.signed_body.last_seen;
+            let packed = cache.pack_signatures(history);
+            drop(cache);
+
+            let queued = self.try_queue(player, index, packed);
+            cache = lock_cache();
+            if queued {
+                cache.next_chat_index = index.wrapping_add(1);
+                if let Some(signature) = &self.message.signature {
+                    cache.add_seen_signature(signature, history);
+                    cache.last_seen_validator.add_pending(signature);
+                    if cache.last_seen_validator.tracked_messages_count() > 4096 {
+                        drop(cache);
+                        player.kick(
+                            crate::net::DisconnectReason::Kicked,
+                            &TextComponent::translate_cross(
+                                pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_TOO_MANY_PENDING_CHATS,
+                                pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_TOO_MANY_PENDING_CHATS,
+                                [],
+                            ),
+                        );
+                        cache = lock_cache();
+                    }
+                }
+            }
+
+            let Some(next) = cache.pending_chat.as_mut().and_then(VecDeque::pop_front) else {
+                cache.pending_chat = None;
+                return;
+            };
+            self = next;
+        }
+    }
+
+    fn try_queue(&self, player: &Player, index: i32, packed: Box<[PreviousMessage]>) -> bool {
+        let message = &self.message;
+        let je_packet = CPlayerChatMessage::new(
+            VarInt(index),
+            message.sender(),
+            VarInt(message.link.index),
+            message.signature.clone(),
+            message.signed_content().into(),
+            message.timestamp(),
+            message.salt(),
+            packed,
+            message.unsigned_content.clone(),
+            message.filter_mask.to_filter_type(),
+            self.chat_type,
+            self.sender_name.clone(),
+            self.target_name.clone(),
+        );
+        let be_packet = SText::new(
+            message.decorated_content().get_text(),
+            self.sender_name.clone().get_text(),
+        );
+
+        player
+            .client
+            .try_queue_packet_editioned(&je_packet, &be_packet)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Arc, Duration, OutgoingChatMessage, Player, PlayerChatMessage, TextComponent, Uuid,
+    };
+    use crate::{
+        entity::ai::test_support,
+        plugin::{
+            BoxFuture, EventRwHandler, api::events::EventPriority, server::packet::PacketSentEvent,
+        },
+        server::Server,
+    };
+    use pumpkin_data::{dimension::Dimension, packet::clientbound::play};
+    use pumpkin_protocol::{
+        java::packet_decoder::TCPNetworkDecoder,
+        ser::{NetworkReadExt, NetworkReadSliceExt},
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn send(viewer: &Arc<Player>, signature: u8) {
+        let message = PlayerChatMessage {
+            signature: Some(Box::new([signature; 256])),
+            ..PlayerChatMessage::unsigned(Uuid::new_v4(), "Hello".into())
+        };
+        OutgoingChatMessage::create(message).send_to_player(
+            viewer,
+            false,
+            1.into(),
+            &TextComponent::empty(),
+            None,
+        );
+    }
+
+    struct Interleave(AtomicUsize);
+
+    impl EventRwHandler<PacketSentEvent> for Interleave {
+        fn handle<'a>(
+            &'a self,
+            _server: &'a Arc<Server>,
+            event: &'a mut PacketSentEvent,
+        ) -> BoxFuture<'a, ()> {
+            Box::pin(async move {
+                if event.packet_id != play::PLAYER_CHAT.0 {
+                    return;
+                }
+                match self.0.fetch_add(1, Ordering::Relaxed) {
+                    // Start another send while the first packet is still in the plugin hook.
+                    0 => std::thread::scope(|scope| {
+                        scope.spawn(|| send(&event.player, 2));
+                    }),
+                    2 => event.cancelled = true,
+                    _ => {}
+                }
+            })
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn secure_chat_indexes_only_queued_packets_in_wire_order()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let server = test_support::server(&folder).await?;
+        let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
+        let (viewer, peer) = test_support::java_sound_recipient(&server, &world, "Viewer")?;
+        server.plugin_manager.register_blocking(
+            Arc::new(Interleave(AtomicUsize::new(0))),
+            EventPriority::Normal,
+            None,
+        );
+
+        send(&viewer, 1);
+        send(&viewer, 3);
+        send(&viewer, 4);
+
+        let mut decoder = TCPNetworkDecoder::new(tokio::io::BufReader::new(peer));
+        let mut received = Vec::new();
+        for _ in 0..3 {
+            let packet =
+                tokio::time::timeout(Duration::from_secs(5), decoder.get_raw_packet()).await??;
+            assert_eq!(packet.id, play::PLAYER_CHAT.0);
+            let mut data = packet.payload.as_ref();
+            let index = data.get_var_int()?.0;
+            data.get_uuid()?;
+            data.get_var_int()?;
+            assert!(data.get_bool()?);
+            received.push((index, data.read_slice_borrowed(256)?[0]));
+        }
+        assert_eq!(received, [(0, 1), (1, 2), (2, 4)]);
+        assert_eq!(
+            viewer
+                .signature_cache
+                .lock()
+                .unwrap()
+                .last_seen
+                .as_ref()
+                .len(),
+            3
+        );
+        server.shutdown().await;
+        Ok(())
     }
 }

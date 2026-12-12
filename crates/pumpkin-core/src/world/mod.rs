@@ -9284,7 +9284,7 @@ mod tests {
                 .signature_cache
                 .lock()
                 .unwrap()
-                .add_seen_signature(&[signature; 256]);
+                .add_seen_signature(&[signature; 256], &[]);
         }
         let message = SChatMessage {
             message: "Hello",
@@ -9297,24 +9297,40 @@ mod tests {
         };
         server.broadcast_secure_player_chat(&sender, &message, &TextComponent::text("Hello"));
 
+        let next = SChatMessage {
+            signature: Some(&[4; 256]),
+            ..message
+        };
+        server.broadcast_secure_player_chat(&sender, &next, &TextComponent::text("Hello"));
+
         let mut decoder = TCPNetworkDecoder::new(tokio::io::BufReader::new(peer));
-        let packet =
-            tokio::time::timeout(std::time::Duration::from_secs(5), decoder.get_raw_packet())
-                .await??;
-        assert_eq!(packet.id, play::PLAYER_CHAT.0);
-        let mut data = packet.payload.as_ref();
-        assert_eq!(data.get_var_int()?.0, 0);
-        assert_eq!(data.get_uuid()?, sender.gameprofile.id);
-        assert_eq!(data.get_var_int()?.0, 0);
-        assert!(data.get_bool()?);
-        assert_eq!(data.read_slice_borrowed(256)?, &[3; 256]);
-        assert_eq!(data.get_str_borrowed()?, message.message);
-        assert_eq!(data.get_i64_be()?, message.timestamp);
-        assert_eq!(data.get_i64_be()?, message.salt);
-        assert_eq!(data.get_var_int()?.0, 2);
-        assert_eq!(data.get_var_int()?.0, 1);
-        assert_eq!(data.get_var_int()?.0, 0);
-        assert_eq!(data.read_slice_borrowed(256)?, &[2; 256]);
+        for (index, chat) in [(0, message), (1, next)] {
+            let packet =
+                tokio::time::timeout(std::time::Duration::from_secs(5), decoder.get_raw_packet())
+                    .await??;
+            assert_eq!(packet.id, play::PLAYER_CHAT.0);
+            let mut data = packet.payload.as_ref();
+            assert_eq!(data.get_var_int()?.0, index);
+            assert_eq!(data.get_uuid()?, sender.gameprofile.id);
+            assert_eq!(data.get_var_int()?.0, index);
+            assert!(data.get_bool()?);
+            assert_eq!(data.read_slice_borrowed(256)?, chat.signature.unwrap());
+            assert_eq!(data.get_str_borrowed()?, chat.message);
+            assert_eq!(data.get_i64_be()?, chat.timestamp);
+            assert_eq!(data.get_i64_be()?, chat.salt);
+            if index == 0 {
+                assert_eq!(data.get_var_int()?.0, 2);
+                assert_eq!(data.get_var_int()?.0, 1);
+                assert_eq!(data.get_var_int()?.0, 0);
+                assert_eq!(data.read_slice_borrowed(256)?, &[2; 256]);
+            } else {
+                // The viewer now caches [3, 2, 1], newest first.
+                assert_eq!(data.get_var_int()?.0, 3);
+                for id in [3, 2, 1] {
+                    assert_eq!(data.get_var_int()?.0, id);
+                }
+            }
+        }
         server.shutdown().await;
         Ok(())
     }

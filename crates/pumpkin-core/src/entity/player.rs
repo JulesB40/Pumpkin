@@ -9191,7 +9191,6 @@ pub struct ChatSession {
     pub public_key: Box<[u8]>,
     pub signature: Box<[u8]>,
     pub messages_sent: i32,
-    pub messages_received: i32,
     pub signature_cache: Vec<Box<[u8]>>,
 }
 
@@ -9215,7 +9214,6 @@ impl ChatSession {
             public_key,
             signature: key_signature,
             messages_sent: 0,
-            messages_received: 0,
             signature_cache: Vec::new(),
         }
     }
@@ -9347,6 +9345,8 @@ impl LastSeenMessagesValidator {
 }
 
 pub struct MessageCache {
+    pub(crate) next_chat_index: i32,
+    pub(crate) pending_chat: Option<VecDeque<crate::net::chat::PendingChat>>,
     /// max 128 cached message signatures. Most recent FIRST.
     /// Server should (when possible) reference indexes in this (recipient's) cache instead of sending full signatures in last seen.
     /// Must be 1:1 with client's signature cache.
@@ -9359,6 +9359,8 @@ pub struct MessageCache {
 impl Default for MessageCache {
     fn default() -> Self {
         Self {
+            next_chat_index: 0,
+            pending_chat: None,
             full_cache: VecDeque::with_capacity(MAX_CACHED_SIGNATURES as usize),
             last_seen: LastSeen::default(),
             last_seen_validator: LastSeenMessagesValidator::default(),
@@ -9387,30 +9389,20 @@ impl MessageCache {
             .collect()
     }
 
-    /// Not used for caching seen messages. Only for non-indexed signatures from senders.
-    pub fn cache_signatures(&mut self, signatures: &[Box<[u8]>]) {
-        for sig in signatures.iter().rev() {
-            if self.full_cache.contains(sig) {
-                continue;
-            }
-            // If the cache is maxed, and someone sends a signature older than the oldest in cache, ignore it
-            if self.full_cache.len() < MAX_CACHED_SIGNATURES as usize {
-                self.full_cache.push_back(sig.clone()); // Recipient never saw this message so it must be older than the oldest in cache
-            }
-        }
-    }
-
-    /// Adds a seen signature to `last_seen` and `full_cache`.
-    pub fn add_seen_signature(&mut self, signature: &[u8]) {
+    pub(crate) fn add_seen_signature(&mut self, signature: &[u8], history: &[Box<[u8]>]) {
         if self.last_seen.0.len() >= MAX_PREVIOUS_MESSAGES as usize {
             self.last_seen.0.remove(0);
         }
         self.last_seen.0.push(signature.into());
-        // This probably doesn't need to be a loop, but better safe than sorry
-        while self.full_cache.len() >= MAX_CACHED_SIGNATURES as usize {
-            self.full_cache.pop_back();
+
+        // The client promotes the whole batch, including previously cached signatures.
+        self.full_cache
+            .retain(|old| old.as_ref() != signature && !history.contains(old));
+        for previous in history {
+            self.full_cache.push_front(previous.clone());
         }
-        self.full_cache.push_front(signature.into()); // Since recipient saw this message it will be most recent in cache
+        self.full_cache.push_front(signature.into());
+        self.full_cache.truncate(MAX_CACHED_SIGNATURES as usize);
     }
 }
 
